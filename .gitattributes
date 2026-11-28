@@ -1,0 +1,2 @@
+plugins/hail/** text eol=lf
+hail_cases.sh text eol=lf

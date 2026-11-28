@@ -2,10 +2,10 @@
 
 [English](README.md)
 
-Zwei Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als ein Plugin für Claude Code und Codex
-verpackt.
+Sechs Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
+Codex verpackt: shoalmark für Drift im Repository, hail für gemeinsame Kanäle.
 
-Das aktuelle Release ist `v1.0.0`.
+Das aktuelle Release ist `v1.1.0`.
 
 ## Die Skills
 
@@ -19,37 +19,54 @@ Das aktuelle Release ist `v1.0.0`.
   widersprüchliche Prosa nur dort, wo eine Quelle, die sie ablöst, es entscheidet. Es arbeitet auf einem neuen
   Branch. Nutze es nach find-drift.
 
-## Zwei Gruppen
+- **open-channel** öffnet einen gemeinsamen git-Kanal und schreibt Einladungen, die der Host selbst versendet.
+- **join-channel** tritt einem bestehenden Kanal mit seiner Einladung bei und sendet ein erstes Hail.
+- **use-channel** sendet und beantwortet Hails, zeigt Neues und Offenes und beobachtet einen Kanal auf Wunsch.
+- **install-hook** installiert einen Pre-Push-Hook, der ausgehende Hails prüft und solche ablehnt, die nicht bestehen.
+
+## Drei Gruppen
 
 - **Überall einsetzbare Skills** liegen in `plugins/shoalmark/`. Sie funktionieren in jedem git-Repository, lesen
-  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Beide Skills hier gehören zu dieser
-  Gruppe.
-- **Skills, die shoalmark brauchen,** kommen in ein zweites Plugin, das mit dem ersten solchen Skill entsteht. Jeder
+  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Die beiden Drift-Skills gehören
+  zu dieser Gruppe.
+- **Skills, die shoalmark brauchen,** kommen in ein eigenes Plugin, das mit dem ersten solchen Skill entsteht. Jeder
   beginnt damit, die festgeschriebene Kopie von shoalmark im Repository zu finden und mit ihr `--version` und
   `--check` auszuführen. Einen solchen Skill gibt es noch nicht.
 
+- **Skills, die hail brauchen,** liegen in `plugins/hail/`. Die vier Kanal-Skills brauchen git, eine POSIX-Shell
+  (unter Windows liefert Git for Windows sie mit) und das Programm `hail`, 0.1.0 oder neuer, aus
+  [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases).
+
+## Die Vorschau von hail
+
+Das Plugin hail ist eine Vorschau. Drei Blindläufe haben die Skills auf macOS erprobt. Linux und Windows decken
+allein die fünfzehn Fälle der CI ab; ihre Ergebnisse liefern diese Jobs. Nicht erprobt sind die Skills auf einer
+echten Forge, auf einem aus der früheren Vorschau umgestellten Kanal oder über mehrere Tage.
+
 ## Installieren und festschreiben
 
-Die Plugin-Manifeste tragen die Version des Releases, `1.0.0`. Die Skills tragen ihre eigene Version, getrennt von
-der Version von shoalmark, und die Skills-Seite von shoalmark nennt den Tag, den jedes Release von shoalmark
-festschreibt. Eine Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
+Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; `hail` beginnt mit
+`0.1.0`. Das Marketplace-Release ist `v1.1.0` und enthält beide Plugins. Diese Versionen sind von der Version des
+Programms shoalmark getrennt; die Skills-Seite von shoalmark nennt den Marketplace-Tag, den jedes Release von
+shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
 ([Eine neue Version veröffentlichen](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
 **Claude Code:**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.0.0
+/plugin marketplace add shoalmark/skills@v1.1.0
 /plugin install shoalmark@shoalmark
+/plugin install hail@shoalmark
 ```
 
 **Codex:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.0.0
+codex plugin marketplace add shoalmark/skills@v1.1.0
 ```
 
 Starte dann die ChatGPT-Desktop-App neu, öffne das Plugins Directory, wähle den Marketplace shoalmark und installiere
-shoalmark daraus
+shoalmark, hail oder beide daraus
 ([Eine eigene kuratierte Plugin-Liste bauen](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
 
 Wenn du das Plugin aus shoalmark 0.20.2 installiert hast, heißt sein Marketplace ebenfalls shoalmark. In Claude Code
@@ -62,11 +79,13 @@ codex plugin marketplace remove shoalmark
 
 ## Aufrufen
 
-- **Claude Code:** `/shoalmark:find-drift` und `/shoalmark:prune-drift`.
-- **Codex:** Tippe `$`, um einen Skill zu erwähnen: `$find-drift` und `$prune-drift`
+- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/hail:open-channel`,
+  `/hail:join-channel`, `/hail:use-channel` und `/hail:install-hook`.
+- **Codex:** Tippe `$`, um einen Skill zu erwähnen: `$find-drift`, `$prune-drift`, `$open-channel`,
+  `$join-channel`, `$use-channel` und `$install-hook`
   ([Wie ChatGPT und Codex Skills nutzen](https://developers.openai.com/codex/skills#how-codex-uses-skills)).
 
-Der Bericht und das Gespräch folgen deiner Sprache: der des Boards von shoalmark, `lang` in
+Der Drift-Bericht und das Gespräch dazu folgen deiner Sprache: der des Boards von shoalmark, `lang` in
 `<tracker folder>/brand/labels.yaml` des Repositorys, wo diese Datei eine gültige setzt; sonst der Sprache, in der du
 schreibst. Die Abschnittsschlüssel des Berichts und seine IDs bleiben englisch. Die Skills lesen nur diese Datei;
 darum kann die Sprache des Berichts von der des Boards abweichen, wo das Board `lang` aus der `brand/labels.yaml`
@@ -78,12 +97,17 @@ Kopiere beide Ordner, `plugins/shoalmark/skills/find-drift/` und `plugins/shoalm
 nebeneinander in einen Skills-Ordner: prune-drift verlinkt find-drift über einen relativen Pfad und führt sein
 eigenes `prose_only.py` aus.
 
+Für hail enthält die Release-Datei `hail-skills-0.1.0.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
+daraus nebeneinander in einen Skills-Ordner, mit ihren Skripten und übrigen Dateien. Sie brauchen das Programm hail
+wie oben beschrieben.
+
 - **Codex:** `.agents/skills/` im Repository oder `$HOME/.agents/skills` in deinem Home-Ordner
   ([Wo Codex lokale Skills lädt](https://developers.openai.com/codex/skills#where-to-save-skills)).
 - **Claude Code:** `.claude/skills/` für ein Projekt oder `~/.claude/skills/` für deine persönlichen Skills
   ([Wählen, wo Skills geladen werden](https://code.claude.com/docs/en/skills#choose-where-skills-load)).
 
-Kopierte Skills tragen kein Plugin-Präfix, also führt Claude Code sie als `/find-drift` und `/prune-drift` aus.
+Kopierte Skills tragen kein Plugin-Präfix, also führt Claude Code sie als `/find-drift`, `/prune-drift`,
+`/open-channel`, `/join-channel`, `/use-channel` und `/install-hook` aus.
 
 ## Mehr
 

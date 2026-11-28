@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-11-28
+
+### hail 0.1.0
+
+- The `hail` plugin is a preview: open-channel, join-channel, use-channel and install-hook, with manifests for
+  Claude Code and Codex and entries in both marketplaces.
+- The fifteen sender and pre-push cases run after the existing checks in all five CI jobs, using hail 0.1.0 from
+  checksum-verified release archives on ubuntu, macOS and Windows.
+- Both READMEs describe the needs-hail group, installation and the preview's limits. Marketplace installs pin
+  `v1.1.0`; each plugin keeps its own version. The release includes `hail-skills-0.1.0.zip` for copying the skills.
+
+### shoalmark 1.0.0
+
+- The drift plugin stays at `1.0.0`; its files are unchanged.
+
 ## 1.0.0 — 2026-11-05
 
 - find-drift and prune-drift, moved from [shoalmark at c02ca26](https://github.com/shoalmark/shoalmark/commit/c02ca26ffdf8fa24781a4943148725880552703f)

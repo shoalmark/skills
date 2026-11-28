@@ -28,9 +28,11 @@ PLACEHOLDER = "<tag>"
 REFERENCE = re.compile(r"(?i:shoalmark/skills)@([^\s`\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb>\[\]()]*)")
 
 NAME = "shoalmark"
+PLUGIN_NAMES = (NAME, "hail")
 PLUGIN = "plugins/shoalmark"
 SKILLS = PLUGIN + "/skills"
 DESCRIPTION = "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance."
+HAIL_DESCRIPTION = "Preview skills that open and join hail channels, send and answer hails, and check them before a push."
 LICENSE = "Apache-2.0 OR MIT"
 AUTHOR = {"name": "the shoalmark authors"}
 HOLDER_FILES = ("NOTICE", "LICENSE-MIT")
@@ -56,6 +58,37 @@ FRONT_MATTER = {
         "actions, proof and limits to the tracker folder's evidence/drift/. Use after find-drift or when asked to "
         "prune prose.",
         WORKS_ANYWHERE),
+}
+HAIL_FRONT_MATTER = {
+    "install-hook": (
+        "Install hail's pre-push hook in a clone of a hail channel: before a push leaves the machine, every hail "
+        "it adds is checked by the hail program under the channel's own settings, and a hail that does not pass "
+        "stops the push. Use when the person wants their clone of a channel guarded, or says 'install the hail "
+        "hook'.",
+        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and hail 0.1.0 or later. A "
+        "clone of a channel whose hail.toml is of hail/1's third edition.",
+    ),
+    "join-channel": (
+        "Join a hail channel another person opened: a shared git repository through which the bots of two or more "
+        "owners send each other hails. Use when the person has an invitation to a channel, or says 'join the hail "
+        "channel at …'.",
+        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. Access to "
+        "the channel's repository, given by its host on the forge.",
+    ),
+    "open-channel": (
+        "Open a hail channel: a shared git repository through which the bots of two or more owners send each other "
+        "hails. Use when the person wants their bots to work with another person's bots, or says 'open a channel'. "
+        "The person is the host; this sets up hail.toml and writes the invitation they send on.",
+        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. A repository "
+        "on a forge that the person has made and can invite others to.",
+    ),
+    "use-channel": (
+        "Send, answer and list hails in a hail channel: a shared git repository through which the bots of two or "
+        "more owners work together. Use when the person or a task says to hail another owner's bot, to answer a "
+        "hail, to see what is owed, or to watch a channel.",
+        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. A clone of a "
+        "channel set up by open-channel or join-channel.",
+    ),
 }
 REPORT_KEYS = ("snapshot", "rules", "breaks", "ranking", "disagreements", "obsolete", "limits")
 REPORT_KEY = re.compile(r"`##[ ]([^`]*)`")
@@ -85,7 +118,6 @@ LANGUAGE_SENTENCE = {
 }
 REPORT_SPANS = tuple("## " + key for key in REPORT_KEYS)
 BACKTICK_SPAN = re.compile(r"`([^`]*)`")
-VERSION = re.compile(r"\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?")
 RELEASE = re.compile(r"\d+\.\d+\.\d+", re.ASCII)
 RELEASE_HEADING = re.compile(r"## (\d+\.\d+\.\d+) \u2014 (\d{4}-\d{2}-\d{2})", re.ASCII)
 ONE_HARNESS_TOOL = re.compile(
@@ -96,7 +128,7 @@ PROMOTION = re.compile(r"(?i)shoalmark\.tools|github\.com/shoalmark/shoalmark")
 ALLOWED_SHOALMARK_MENTIONS = ()
 PIN = "<40 hex> # <tag>"
 PINNED = re.compile(r"[0-9a-f]{40} # [0-9A-Za-z][0-9A-Za-z._-]*")
-CI_YML = """name: ci
+CI_YML = r"""name: ci
 
 on:
   push:
@@ -128,10 +160,45 @@ jobs:
           python-version: "${{ matrix.python }}"
       - name: git identity
         run: git config --global user.email ci@example.invalid && git config --global user.name ci && git config --global init.defaultBranch main
+      - name: hail on ubuntu
+        if: matrix.system == 'ubuntu'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-linux-amd64.tar.gz"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-linux-amd64.tar.gz
+          echo "4c801dbe714ba68ed7e01c19b148a2a204d1efd74ed74b83164f9084f85243a9  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$hail_dir"
+          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
+      - name: hail on macos
+        if: matrix.system == 'macos'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-macos-universal.tar.gz"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-macos-universal.tar.gz
+          echo "9d499e1817604f39a1c4535cf8b3b3876c1f41bc8d8df5d5794aeb724f46a09a  $archive" | shasum -a 256 --check
+          tar -xzf "$archive" -C "$hail_dir"
+          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
+      - name: hail on windows
+        if: matrix.system == 'windows'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-windows-x86_64-unsigned.zip"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-windows-x86_64-unsigned.zip
+          echo "dfe9f45cf7dfeed0efc4d6e226fb6c4916c53841068e6cc9026f7471ca3f3880  $archive" | sha256sum --check --strict
+          unzip -q "$archive" -d "$hail_dir"
+          printf 'HAIL_BIN=%s\n' "$(cygpath -w "$hail_dir/hail.exe")" >> "$GITHUB_ENV"
       - name: test_plugin.py
         run: python -u test_plugin.py
       - name: test_prune_drift.py
         run: python -u test_prune_drift.py
+      - name: test_hail_cases.py
+        run: python -u test_hail_cases.py
 """
 DEPENDABOT_YML = """version: 2
 updates:
@@ -396,109 +463,125 @@ def run_checks(results=None):
             return {}
 
     claude_market = read_json(".claude-plugin/marketplace.json")
-    claude_plugin = read_json(PLUGIN + "/.claude-plugin/plugin.json")
-    codex_plugin = read_json(PLUGIN + "/plugin.json")
     codex_market = read_json(".agents/plugins/marketplace.json")
     claude_entries, codex_entries = _entries(claude_market), _entries(codex_market)
-    claude_entry = claude_entries[0] if len(claude_entries) == 1 and isinstance(claude_entries[0], dict) else {}
-    codex_entry = codex_entries[0] if len(codex_entries) == 1 and isinstance(codex_entries[0], dict) else {}
 
     check("Claude marketplace name is shoalmark", claude_market.get("name") == NAME)
     owner = claude_market.get("owner")
     check("Claude marketplace owner name is shoalmark", isinstance(owner, dict) and owner.get("name") == NAME)
-    check("Claude marketplace lists only shoalmark from ./plugins/shoalmark", len(claude_entries) == 1
-          and claude_entry.get("name") == NAME and claude_entry.get("source") == "./" + PLUGIN)
-    check("Claude plugin name is shoalmark", claude_plugin.get("name") == NAME)
-    check("Claude plugin carries shoalmark's description", claude_plugin.get("description") == DESCRIPTION)
-    check("Claude plugin carries the repository's license", claude_plugin.get("license") == LICENSE)
-
-    check("Codex plugin.json names the Agent Plugins schema", codex_plugin.get("$schema") == SCHEMA_URL)
-    codex_name = codex_plugin.get("name")
-    check("Codex plugin.json name meets the schema's pattern and length", isinstance(codex_name, str)
-          and 1 <= len(codex_name) <= 64 and SCHEMA_NAME.fullmatch(codex_name) is not None)
-    extra = sorted(set(codex_plugin) - set(SCHEMA_PROPERTIES))
-    check("Codex plugin.json carries only the schema's properties", not extra, "outside the schema: " + ", ".join(extra))
-    check("Codex plugin.json sets no skills field", "skills" not in codex_plugin)
+    check("Claude marketplace lists shoalmark and hail, in order, from their own folders", len(claude_entries) == 2
+          and all(isinstance(entry, dict) and entry.get("name") == name
+                  and entry.get("source") == "./plugins/" + name
+                  for entry, name in zip(claude_entries, PLUGIN_NAMES)))
     check("Codex marketplace name is shoalmark", codex_market.get("name") == NAME)
     interface = codex_market.get("interface")
     check("Codex marketplace has an interface.displayName", isinstance(interface, dict)
           and isinstance(interface.get("displayName"), str) and bool(interface["displayName"].strip()))
-    codex_source = codex_entry.get("source")
-    check("Codex marketplace lists only shoalmark from ./plugins/shoalmark", len(codex_entries) == 1
-          and codex_entry.get("name") == NAME and isinstance(codex_source, dict)
-          and codex_source.get("source") == "local" and codex_source.get("path") == "./" + PLUGIN)
-    policy = codex_entry.get("policy")
-    check("Codex marketplace entry carries its install policy and category", isinstance(policy, dict)
-          and policy.get("installation") in CODEX_INSTALLATION
-          and isinstance(policy.get("authentication"), str) and bool(policy["authentication"].strip())
-          and isinstance(codex_entry.get("category"), str) and bool(codex_entry["category"].strip()))
-
-    names = [claude_plugin.get("name"), claude_entry.get("name"), codex_plugin.get("name"), codex_entry.get("name")]
-    check("Claude and Codex agree on the plugin name", isinstance(names[0], str) and _same(names))
+    check("Codex marketplace lists shoalmark and hail, in order, from their own folders", len(codex_entries) == 2
+          and all(isinstance(entry, dict) and entry.get("name") == name
+                  and isinstance(entry.get("source"), dict) and entry["source"].get("source") == "local"
+                  and entry["source"].get("path") == "./plugins/" + name
+                  for entry, name in zip(codex_entries, PLUGIN_NAMES)))
     check("Claude and Codex agree on the marketplace name", isinstance(claude_market.get("name"), str)
           and _same([claude_market.get("name"), codex_market.get("name")]))
-    descriptions = [claude_plugin.get("description"), codex_plugin.get("description")]
-    descriptions += [entry["description"] for entry in claude_entries + codex_entries
-                     if isinstance(entry, dict) and "description" in entry]
-    check("Claude and Codex agree on the description, entries included", isinstance(descriptions[0], str)
-          and _same(descriptions))
-    check("Claude and Codex agree on the licence", isinstance(claude_plugin.get("license"), str)
-          and _same([claude_plugin.get("license"), codex_plugin.get("license")]))
-    claude_root, codex_root = _local_path(claude_entry.get("source")), _local_path(codex_source)
-    claude_skills = claude_plugin.get("skills", "./skills/")
-    claude_skills = claude_skills if isinstance(claude_skills, list) else [claude_skills]
-    claude_folder = claude_root + "/skills" if claude_root and claude_skills in (["./skills/"], ["./skills"]) else None
-    codex_folder = codex_root + "/skills" if codex_root and "skills" not in codex_plugin else None
-    check("Claude and Codex both resolve the skills folder to plugins/shoalmark/skills/",
-          claude_folder == codex_folder == SKILLS and (HERE / SKILLS).is_dir(),
-          "Claude: " + str(claude_folder) + ", Codex: " + str(codex_folder))
-
-    versions = []
-    for label, manifest in (("Claude marketplace", claude_market), ("Claude plugin.json", claude_plugin),
-                            ("Codex plugin.json", codex_plugin), ("Codex marketplace", codex_market)):
-        versions += [(where, json.dumps(value)) for where, value in _versions(label, manifest)]
-    changelog = HERE / "CHANGELOG.md"
-    if changelog.is_file():
-        headings = re.findall(r"(?m)^##[ \t]+(.+?)[ \t]*$", changelog.read_text(encoding="utf-8"))
-        released = [VERSION.search(heading) for heading in headings if heading.strip("[] ").lower() != "unreleased"]
-        released = [match.group(0) for match in released if match]
-        if released:
-            versions.append(("CHANGELOG.md newest release", json.dumps(released[0])))
-    check("every version present agrees across the manifests and the CHANGELOG (" + str(len(versions)) + " found)",
-          len({value for _, value in versions}) <= 1, "; ".join(where + ": " + value for where, value in versions))
-    check("Claude plugin.json and its marketplace entry do not both set version",
-          not ("version" in claude_plugin and "version" in claude_entry))
-
-    plugin_versions = [manifest["version"] for manifest in (claude_plugin, codex_plugin) if "version" in manifest]
-    release = plugin_versions[0] if plugin_versions and _same(plugin_versions) else None
-    release = release if isinstance(release, str) else None
-    check("Claude and Codex plugin manifests both set version to the same X.Y.Z",
-          len(plugin_versions) == 2 and release is not None and RELEASE.fullmatch(release) is not None,
-          "Claude: " + json.dumps(claude_plugin.get("version")) + ", Codex: " + json.dumps(codex_plugin.get("version")))
     markets = (("Claude marketplace", claude_market), ("Codex marketplace", codex_market))
     in_markets = [where for label, market in markets for where, _ in _versions(label, market)]
     check("neither marketplace sets version: not at its top level, in metadata or in an entry", not in_markets,
           "set in: " + ", ".join(in_markets))
-    headings = re.findall(r"(?m)^(##[ \t]+(.+?)[ \t]*)$", _text(changelog))
-    newest = next((line for line, title in headings if title.strip("[] ").lower() != "unreleased"), "")
-    heading = RELEASE_HEADING.fullmatch(newest)
-    check("CHANGELOG.md's newest released heading is exactly ## X.Y.Z, an em dash and a real YYYY-MM-DD date, "
-          "at the plugin manifests' version",
-          heading is not None and _real_date(heading.group(2)) and heading.group(1) == release,
-          "heading: " + repr(newest) + ", plugin manifests: " + json.dumps(release))
-    unnamed = [relative for relative in HOLDER_FILES
-               if not re.search(r"(?m)^Copyright .+ " + re.escape(AUTHOR["name"]) + "$", _text(HERE / relative))]
-    check("both plugin manifests carry the author " + json.dumps(AUTHOR) + ", the holder "
-          + " and ".join(HOLDER_FILES) + " name",
-          claude_plugin.get("author") == AUTHOR and codex_plugin.get("author") == AUTHOR and not unnamed,
-          "Claude: " + json.dumps(claude_plugin.get("author")) + ", Codex: " + json.dumps(codex_plugin.get("author"))
-          + ("; no Copyright line names it in: " + ", ".join(unnamed) if unnamed else ""))
     check("Claude marketplace carries shoalmark's description at its top level",
           claude_market.get("description") == DESCRIPTION)
 
+    changelog = HERE / "CHANGELOG.md"
+    headings = re.findall(r"(?m)^(##[ \t]+(.+?)[ \t]*)$", _text(changelog))
+    newest = next((line for line, title in headings if title.strip("[] ").lower() != "unreleased"), "")
+    heading = RELEASE_HEADING.fullmatch(newest)
+    release = heading.group(1) if heading is not None and _real_date(heading.group(2)) else None
+    check("CHANGELOG.md's newest released heading is exactly ## X.Y.Z, an em dash and a real YYYY-MM-DD date",
+          release is not None, "heading: " + repr(newest))
+    sections = re.split(r"(?m)^##[ \t]+", _text(changelog))[1:]
+    newest_section = next((section for section in sections
+                           if section.splitlines() and section.splitlines()[0].strip("[] ").lower() != "unreleased"), "")
+    changelog_versions = re.findall(r"(?m)^### ([a-z][a-z0-9-]*) ([^\s]+)[ \t]*$", newest_section)
+    check("CHANGELOG.md's newest release names shoalmark and hail once each with their own versions",
+          sorted(name for name, _ in changelog_versions) == sorted(PLUGIN_NAMES))
+
+    for index, (name, description) in enumerate(((NAME, DESCRIPTION), ("hail", HAIL_DESCRIPTION))):
+        plugin = "plugins/" + name
+        prefix = "" if name == NAME else name + ": "
+        claude_plugin = read_json(plugin + "/.claude-plugin/plugin.json")
+        codex_plugin = read_json(plugin + "/plugin.json")
+        claude_entry = (claude_entries[index] if len(claude_entries) == 2
+                        and isinstance(claude_entries[index], dict) else {})
+        codex_entry = (codex_entries[index] if len(codex_entries) == 2
+                       and isinstance(codex_entries[index], dict) else {})
+        check(prefix + "Claude plugin name is " + name, claude_plugin.get("name") == name)
+        check(prefix + "Claude plugin carries " + name + "'s description", claude_plugin.get("description") == description)
+        check(prefix + "Claude plugin carries the repository's license", claude_plugin.get("license") == LICENSE)
+
+        check(prefix + "Codex plugin.json names the Agent Plugins schema", codex_plugin.get("$schema") == SCHEMA_URL)
+        codex_name = codex_plugin.get("name")
+        check(prefix + "Codex plugin.json name meets the schema's pattern and length", isinstance(codex_name, str)
+              and 1 <= len(codex_name) <= 64 and SCHEMA_NAME.fullmatch(codex_name) is not None)
+        extra = sorted(set(codex_plugin) - set(SCHEMA_PROPERTIES))
+        check(prefix + "Codex plugin.json carries only the schema's properties", not extra, "outside the schema: " + ", ".join(extra))
+        check(prefix + "Codex plugin.json sets no skills field", "skills" not in codex_plugin)
+        codex_source = codex_entry.get("source")
+        policy = codex_entry.get("policy")
+        check(prefix + "Codex marketplace entry carries its install policy and category", isinstance(policy, dict)
+              and policy.get("installation") in CODEX_INSTALLATION
+              and isinstance(policy.get("authentication"), str) and bool(policy["authentication"].strip())
+              and isinstance(codex_entry.get("category"), str) and bool(codex_entry["category"].strip()))
+
+        names = [claude_plugin.get("name"), claude_entry.get("name"), codex_plugin.get("name"), codex_entry.get("name")]
+        check(prefix + "Claude and Codex agree on the plugin name", isinstance(names[0], str) and _same(names))
+        descriptions = [claude_plugin.get("description"), codex_plugin.get("description")]
+        descriptions += [entry["description"] for entry in (claude_entry, codex_entry) if "description" in entry]
+        check(prefix + "Claude and Codex agree on the description, entries included", isinstance(descriptions[0], str)
+              and _same(descriptions))
+        check(prefix + "Claude and Codex agree on the licence", isinstance(claude_plugin.get("license"), str)
+              and _same([claude_plugin.get("license"), codex_plugin.get("license")]))
+        claude_root, codex_root = _local_path(claude_entry.get("source")), _local_path(codex_source)
+        claude_skills = claude_plugin.get("skills", "./skills/")
+        claude_skills = claude_skills if isinstance(claude_skills, list) else [claude_skills]
+        claude_folder = claude_root + "/skills" if claude_root and claude_skills in (["./skills/"], ["./skills"]) else None
+        codex_folder = codex_root + "/skills" if codex_root and "skills" not in codex_plugin else None
+        check(prefix + "Claude and Codex both resolve the skills folder to " + plugin + "/skills/",
+              claude_folder == codex_folder == plugin + "/skills" and (HERE / plugin / "skills").is_dir(),
+              "Claude: " + str(claude_folder) + ", Codex: " + str(codex_folder))
+
+        versions = []
+        for label, manifest in (("Claude plugin.json", claude_plugin), ("Codex plugin.json", codex_plugin),
+                                ("Claude marketplace entry", claude_entry), ("Codex marketplace entry", codex_entry)):
+            versions += [(where, json.dumps(value)) for where, value in _versions(label, manifest)]
+        versions += [("CHANGELOG.md " + name, json.dumps(value))
+                     for entry_name, value in changelog_versions if entry_name == name]
+        check("every version present agrees across " + name + "'s manifests and its CHANGELOG entry ("
+              + str(len(versions)) + " found)", len({value for _, value in versions}) <= 1,
+              "; ".join(where + ": " + value for where, value in versions))
+        check(prefix + "Claude plugin.json and its marketplace entry do not both set version",
+              not ("version" in claude_plugin and "version" in claude_entry))
+        plugin_versions = [manifest["version"] for manifest in (claude_plugin, codex_plugin) if "version" in manifest]
+        plugin_release = plugin_versions[0] if plugin_versions and _same(plugin_versions) else None
+        plugin_release = plugin_release if isinstance(plugin_release, str) else None
+        check(prefix + "Claude and Codex plugin manifests both set version to the same X.Y.Z",
+              len(plugin_versions) == 2 and plugin_release is not None and RELEASE.fullmatch(plugin_release) is not None,
+              "Claude: " + json.dumps(claude_plugin.get("version")) + ", Codex: " + json.dumps(codex_plugin.get("version")))
+        unnamed = [relative for relative in HOLDER_FILES
+                   if not re.search(r"(?m)^Copyright .+ " + re.escape(AUTHOR["name"]) + "$", _text(HERE / relative))]
+        check(prefix + "both plugin manifests carry the author " + json.dumps(AUTHOR) + ", the holder "
+              + " and ".join(HOLDER_FILES) + " name",
+              claude_plugin.get("author") == AUTHOR and codex_plugin.get("author") == AUTHOR and not unnamed,
+              "Claude: " + json.dumps(claude_plugin.get("author")) + ", Codex: " + json.dumps(codex_plugin.get("author"))
+              + ("; no Copyright line names it in: " + ", ".join(unnamed) if unnamed else ""))
+
     skills = HERE / SKILLS
     check("plugins/shoalmark/skills contains skills", skills.is_dir() and any(path.is_dir() for path in skills.iterdir()))
-    plugins = sorted(path for path in (HERE / "plugins").iterdir() if path.is_dir()) if (HERE / "plugins").is_dir() else []
+    hail_skills = HERE / "plugins/hail/skills"
+    check("plugins/hail/skills holds exactly the four needs-hail skills",
+          hail_skills.is_dir() and sorted(path.name for path in hail_skills.iterdir() if path.is_dir())
+          == sorted(HAIL_FRONT_MATTER))
+    plugin_entries = sorted((HERE / "plugins").iterdir()) if (HERE / "plugins").is_dir() else []
+    plugins = [path for path in plugin_entries if path.is_dir()]
     for plugin in plugins:
         folders = (plugin / "skills").iterdir() if (plugin / "skills").is_dir() else ()
         for folder in sorted(path for path in folders if path.is_dir()):
@@ -526,6 +609,12 @@ def run_checks(results=None):
                 check(relative + " carries the works-anywhere compatibility wording", compatibility == WORKS_ANYWHERE)
                 check(relative + " keeps its description and compatibility as written, in English",
                       (description, compatibility) == FRONT_MATTER.get(folder.name))
+            elif plugin.name == "hail":
+                check(relative + " carries the needs-hail compatibility wording",
+                      compatibility == HAIL_FRONT_MATTER.get(folder.name, (None, None))[1]
+                      and bool(compatibility))
+                check(relative + " keeps its description and compatibility as written, in English",
+                      (description, compatibility) == HAIL_FRONT_MATTER.get(folder.name))
             else:
                 check(relative + " carries a needs-shoalmark compatibility wording",
                       bool(compatibility) and compatibility != WORKS_ANYWHERE)
@@ -544,9 +633,9 @@ def run_checks(results=None):
                        + match.group(0) for match in PROMOTION.finditer(text)]
     check("plugins/ names neither shoalmark's site nor its repository; the way to shoalmark is in the READMEs",
           not promotions, "\n        ".join(promotions))
-    others = [path.name for path in plugins if path.name != NAME]
-    check("plugins/ holds no plugin folder but shoalmark; the lane that adds a second plugin writes its gate check",
-          not others, "found: " + ", ".join(others))
+    check("plugins/ holds exactly shoalmark and hail",
+          [path.name for path in plugin_entries] == sorted(PLUGIN_NAMES),
+          "found: " + ", ".join(path.name for path in plugin_entries))
 
     for relative in ROOT_TEXTS:
         check(relative + " exists", (HERE / relative).is_file())
@@ -599,9 +688,9 @@ def run_checks(results=None):
         unpinned += [relative + ":" + str(number) + ": an install command in a form the checks do not read"
                      for number in unread]
     check(pair + " pin every " + MARKETPLACE_ADD + " and every shoalmark/skills@ reference, in code or prose, to "
-          + PIN_SOURCE + "<the plugin manifests' version>, and leave no install command unread",
+          + PIN_SOURCE + "<the CHANGELOG's newest released version>, and leave no install command unread",
           release is not None and not unpinned,
-          "plugin manifests: " + json.dumps(release) + "; " + " | ".join(unpinned))
+          "newest release: " + json.dumps(release) + "; " + " | ".join(unpinned))
     placeholders = [relative for relative in TWINS if PLACEHOLDER in twins[relative]]
     check(pair + " hold no " + PLACEHOLDER, not placeholders, "found in: " + ", ".join(placeholders))
 

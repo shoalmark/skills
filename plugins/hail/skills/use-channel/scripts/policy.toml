@@ -1,0 +1,22 @@
+# The scan policy the channel skills check a hail with before it is filed: nothing that looks like a credential.
+destination = "private"
+private-id-prefixes = []
+home = []
+
+[secret-patterns]
+version = "channel-preview-1"
+patterns = [
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----',
+  'AGE-SECRET-KEY-1[0-9A-Z]{58}',
+  'gh[pousr]_[A-Za-z0-9]{36}',
+  'github_pat_[A-Za-z0-9_]{22,}',
+  'AKIA[0-9A-Z]{16}',
+  'sk-[A-Za-z0-9_-]{20,}',
+  'xox[baprs]-[A-Za-z0-9-]{10,}',
+]
+
+[limits]
+location-bytes = 1048576
+line-bytes = 65536
+listed-files = 10000
+message-bytes = 16777216
