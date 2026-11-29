@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hail",
+  "version": "0.1.0",
+  "description": "Preview skills that open and join hail channels, send and answer hails, and check them before a push.",
+  "author": {
+    "name": "the shoalmark authors"
+  },
+  "license": "Apache-2.0 OR MIT"
+}

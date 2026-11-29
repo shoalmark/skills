@@ -30,7 +30,42 @@ jobs:
           python-version: "${{ matrix.python }}"
       - name: git identity
         run: git config --global user.email ci@example.invalid && git config --global user.name ci && git config --global init.defaultBranch main
+      - name: hail on ubuntu
+        if: matrix.system == 'ubuntu'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-linux-amd64.tar.gz"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-linux-amd64.tar.gz
+          echo "4c801dbe714ba68ed7e01c19b148a2a204d1efd74ed74b83164f9084f85243a9  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$hail_dir"
+          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
+      - name: hail on macos
+        if: matrix.system == 'macos'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-macos-universal.tar.gz"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-macos-universal.tar.gz
+          echo "9d499e1817604f39a1c4535cf8b3b3876c1f41bc8d8df5d5794aeb724f46a09a  $archive" | shasum -a 256 --check
+          tar -xzf "$archive" -C "$hail_dir"
+          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
+      - name: hail on windows
+        if: matrix.system == 'windows'
+        shell: bash
+        run: |
+          hail_dir="$RUNNER_TEMP/hail"
+          mkdir -p "$hail_dir"
+          archive="$hail_dir/hail-v0.1.0-windows-x86_64-unsigned.zip"
+          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-windows-x86_64-unsigned.zip
+          echo "dfe9f45cf7dfeed0efc4d6e226fb6c4916c53841068e6cc9026f7471ca3f3880  $archive" | sha256sum --check --strict
+          unzip -q "$archive" -d "$hail_dir"
+          printf 'HAIL_BIN=%s\n' "$(cygpath -w "$hail_dir/hail.exe")" >> "$GITHUB_ENV"
       - name: test_plugin.py
         run: python -u test_plugin.py
       - name: test_prune_drift.py
         run: python -u test_prune_drift.py
+      - name: test_hail_cases.py
+        run: python -u test_hail_cases.py

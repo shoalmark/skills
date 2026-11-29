@@ -8,6 +8,10 @@
     {
       "name": "shoalmark",
       "source": "./plugins/shoalmark"
+    },
+    {
+      "name": "hail",
+      "source": "./plugins/hail"
     }
   ]
 }

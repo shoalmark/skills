@@ -1,0 +1,82 @@
+name: channel check
+
+# Reports, after each push, whether the push kept this repository a hail channel: every changed file is a hail under
+# hails/<owner>/ or one of the channel's own files, no filed hail was changed or removed, and each new hail lies in its
+# sender's folder, is named by its id and names only addresses of hail.toml.
+#
+# It cannot stop a push: it reports within a minute, naming the file. It checks a hail's place and addresses, not its
+# whole form; the hail tool does that on the sender's machine. This workflow is run by the forge alone. No owner's bot
+# ever runs a file of this repository.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The push kept the channel a channel
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -u
+          : > "$RUNNER_TEMP/bad"
+          cat > "$RUNNER_TEMP/check.sh" <<'CHECK'
+          # The channel's check. Arguments: <before commit, or zeros> <after commit>. Run in the channel's repository.
+          # It reads; it changes nothing and runs nothing from the repository.
+          set -u
+          before=$1; after=$2; bad=0
+          say() { echo "::error::$1"; bad=1; }
+          addresses=$(git show "$after:hail.toml" 2>/dev/null | awk '
+            { sub(/\r$/, "") }
+            /^\[owners\.[a-z0-9-]+\]$/ { o = substr($0, 9, length($0) - 9); next }
+            /^\[/ { o = "" }
+            o != "" && /^bots *= *\[.*\]$/ { s = $0; sub(/^[^\[]*\[/, "", s); sub(/\].*$/, "", s); gsub(/[" ]/, "", s)
+              n = split(s, a, ","); for (i = 1; i <= n; i++) if (a[i] != "") print o "." a[i] }')
+          [ -n "$addresses" ] || say "hail.toml names no owner with a bot, or is missing"
+          if printf '%s' "$before" | grep -Eq '^0+$' || ! git cat-file -e "$before^{commit}" 2>/dev/null; then
+            changes=$(git ls-tree -r --name-only "$after" | sed 's/^/A	/')
+          else
+            changes=$(git diff --name-status --no-renames "$before" "$after")
+          fi
+          tab=$(printf '\t')
+          printf '%s\n' "$changes" | while IFS="$tab" read -r status path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              hail.toml|README.md|.gitattributes|.github/workflows/channel-check.yml) continue ;;
+              hails/*/*.txt) ;;
+              *) echo "::error::$path is neither a hail nor a file of the channel ($status)"; echo x >> "$RUNNER_TEMP/bad"; continue ;;
+            esac
+            if [ "$status" != A ]; then echo "::error::$path: a filed hail was changed or removed ($status); a hail is never edited"; echo x >> "$RUNNER_TEMP/bad"; continue; fi
+            owner=$(printf '%s' "$path" | cut -d/ -f2); name=$(basename "$path" .txt)
+            body=$(git show "$after:$path")
+            fail() { echo "::error::$path: $1"; echo x >> "$RUNNER_TEMP/bad"; }
+            [ "$(git cat-file -s "$after:$path")" -le 8192 ] || fail "larger than 8192 bytes"
+            printf '%s' "$body" | grep -q "$(printf '\r')" && fail "holds a carriage return"
+            [ "$(printf '%s\n' "$body" | sed -n 1p)" = "hail/1" ] || fail "does not open with hail/1"
+            [ "$(printf '%s\n' "$body" | tail -1)" = "end hail/1" ] || fail "does not close with end hail/1"
+            from=$(printf '%s\n' "$body" | sed -n 's/^from: //p' | head -1 | cut -d' ' -f1)
+            id=$(printf '%s\n' "$body" | sed -n 's/^id: //p' | head -1)
+            to=$(printf '%s\n' "$body" | sed -n 's/^to: //p' | head -1)
+            [ "$id" = "$name" ] || fail "its id is not its file name"
+            [ "${from%%.*}" = "$owner" ] || fail "from $from lies in the folder of $owner"
+            printf '%s\n' "$addresses" | grep -qx "$from" || fail "from $from is not in hail.toml"
+            [ -n "$to" ] || fail "has no to line"
+            for t in $(printf '%s' "$to" | tr ',' ' '); do
+              printf '%s\n' "$addresses" | grep -qx "$t" || fail "to $t is not in hail.toml"
+            done
+          done
+          [ -s "$RUNNER_TEMP/bad" ] && bad=1
+          [ $bad -eq 0 ] && echo "channel check: every changed file is a hail or a file of the channel, and every new hail is well placed"
+          exit $bad
+          CHECK
+          sh "$RUNNER_TEMP/check.sh" "$BEFORE" "$AFTER"

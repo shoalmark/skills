@@ -2,10 +2,10 @@
 
 [Deutsch](README.de.md)
 
-Two agent skills from [shoalmark](https://github.com/shoalmark/shoalmark), packaged as one plugin for Claude Code and
-Codex.
+Six agent skills from [shoalmark](https://github.com/shoalmark/shoalmark), packaged as two plugins for Claude Code
+and Codex: shoalmark for repository drift, and hail for shared channels.
 
-The current release is `v1.0.0`.
+The current release is `v1.1.0`.
 
 ## The skills
 
@@ -17,35 +17,52 @@ The current release is `v1.0.0`.
   checks, and fixes obsolete or conflicting prose only where a superseding source settles it. It works on a new
   branch. Use it after find-drift.
 
-## Two groups
+- **open-channel** opens a shared git channel and prepares invitations for the host to send.
+- **join-channel** joins an existing channel from its invitation and sends a first hail.
+- **use-channel** sends and answers hails, lists what is new and owed, and watches a channel when asked.
+- **install-hook** installs a pre-push hook that checks outgoing hails and refuses those that do not pass.
+
+## Three groups
 
 - **Works-anywhere skills** live in `plugins/shoalmark/`. They work in any git repository, read `shoalmark.toml` when
-  the repository has one, and never run shoalmark. Both skills here are in this group.
-- **Needs-shoalmark skills** go into a second plugin, made with its first such skill. Each starts by finding the
+  the repository has one, and never run shoalmark. The two drift skills are in this group.
+- **Needs-shoalmark skills** go into a separate plugin, made with its first such skill. Each starts by finding the
   repository's pinned copy of shoalmark and running its `--version` and `--check`. There is no such skill yet.
+
+- **Needs-hail skills** live in `plugins/hail/`. The four channel skills need git, a POSIX shell (Git for Windows
+  supplies one on Windows), and the `hail` program, 0.1.0 or later, from
+  [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases).
+
+## The hail preview
+
+The hail plugin is a preview. Three blind runs on macOS tried earlier copies of these skills. The copy published here
+changed after them. In CI, on Linux, macOS and Windows, fifteen cases run its send script and its pre-push hook. The
+skills have not been tried on a real forge, on a channel moved from the earlier preview, or over days.
 
 ## Install and pin
 
-The plugin manifests carry the release's version, `1.0.0`. The skills carry their own version, apart from
-shoalmark's, and shoalmark's Skills page names the tag each shoalmark release pins. An install pinned to the
-release's tag stays on that release
+Each plugin has its own version in both manifests: `shoalmark` stays at `1.0.0`; `hail` starts at `0.1.0`.
+The marketplace release is `v1.1.0` and serves both plugins. These versions are separate from the shoalmark
+program's version; shoalmark's Skills page names the marketplace tag each shoalmark release pins. An install
+pinned to the release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
 **Claude Code:**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.0.0
+/plugin marketplace add shoalmark/skills@v1.1.0
 /plugin install shoalmark@shoalmark
+/plugin install hail@shoalmark
 ```
 
 **Codex:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.0.0
+codex plugin marketplace add shoalmark/skills@v1.1.0
 ```
 
 Then restart the ChatGPT desktop app, open the Plugins Directory, choose the shoalmark marketplace and install
-shoalmark from it
+shoalmark, hail, or both from it
 ([Build your own curated plugin list](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
 
 If you installed the plugin from shoalmark 0.20.2, its marketplace is also named shoalmark. In Claude Code, the add
@@ -58,11 +75,13 @@ codex plugin marketplace remove shoalmark
 
 ## Use
 
-- **Claude Code:** `/shoalmark:find-drift` and `/shoalmark:prune-drift`.
-- **Codex:** type `$` to mention a skill: `$find-drift` and `$prune-drift`
+- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/hail:open-channel`,
+  `/hail:join-channel`, `/hail:use-channel` and `/hail:install-hook`.
+- **Codex:** type `$` to mention a skill: `$find-drift`, `$prune-drift`, `$open-channel`, `$join-channel`,
+  `$use-channel` and `$install-hook`
   ([How ChatGPT and Codex use skills](https://developers.openai.com/codex/skills#how-codex-uses-skills)).
 
-The report and the conversation follow your language: that of shoalmark's Board, `lang` in the repository's
+The drift report and its conversation follow your language: that of shoalmark's Board, `lang` in the repository's
 `<tracker folder>/brand/labels.yaml`, where that file sets a valid one; else the language you write in. The report's
 section keys and its ids stay English. The skills read only that file, so where the Board takes `lang` from the
 `brand/labels.yaml` beside the vendored `shoalmark.py` or from `~/.config/shoalmark/labels.yaml`, the report's
@@ -73,12 +92,17 @@ language can differ from the Board's.
 Copy both folders, `plugins/shoalmark/skills/find-drift/` and `plugins/shoalmark/skills/prune-drift/`, side by side
 into one skills folder: prune-drift links to find-drift by a relative path and runs its own `prose_only.py`.
 
+For hail, the release's `hail-skills-0.1.0.zip` contains exactly `plugins/hail/skills/`. Copy its four skill folders
+side by side into one skills folder, keeping their scripts and other files with them. They need the hail program
+as described above.
+
 - **Codex:** `.agents/skills/` in the repository, or `$HOME/.agents/skills` in your home folder
   ([Where Codex loads local skills](https://developers.openai.com/codex/skills#where-to-save-skills)).
 - **Claude Code:** `.claude/skills/` for one project, or `~/.claude/skills/` for your personal skills
   ([Choose where skills load](https://code.claude.com/docs/en/skills#choose-where-skills-load)).
 
-Copied skills carry no plugin prefix, so Claude Code runs them as `/find-drift` and `/prune-drift`.
+Copied skills carry no plugin prefix, so Claude Code runs them as `/find-drift`, `/prune-drift`, `/open-channel`,
+`/join-channel`, `/use-channel` and `/install-hook`.
 
 ## More
 
