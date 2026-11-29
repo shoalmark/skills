@@ -35,9 +35,10 @@ The current release is `v1.1.0`.
 
 ## The hail preview
 
-The hail plugin is a preview. Three blind runs proved the skills on macOS. Linux and Windows are covered by CI's
-fifteen cases alone; their results come from those jobs. The skills have not been tried on a real forge, on a
-channel moved from the earlier preview, or over days.
+The hail plugin is a preview. Three blind runs on macOS tried an earlier copy of these skills; their names, one line of
+a script and one sentence of the invitation changed after them. Linux and Windows are covered by CI's fifteen cases
+alone; their results come from those jobs. The skills have not been tried on a real forge, on a channel moved from the
+earlier preview, or over days.
 
 ## Install and pin
 
