@@ -40,9 +40,9 @@ Das aktuelle Release ist `v1.1.0`.
 ## Die Vorschau von hail
 
 Das Plugin hail ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen dieser Skills erprobt. Die hier
-veröffentlichte Fassung wurde danach geändert; sie wird durch die fünfzehn Fälle in den Tests dieses Repositorys
-erprobt. Linux und Windows decken allein die fünfzehn Fälle der CI ab; ihre Ergebnisse liefern diese Jobs. Nicht erprobt
-sind die Skills auf einer echten Forge, auf einem aus der früheren Vorschau umgestellten Kanal oder über mehrere Tage.
+veröffentlichte Fassung wurde danach geändert. In der CI führen fünfzehn Fälle auf Linux, macOS und Windows ihr
+Sendeskript und ihren Pre-Push-Hook aus. Nicht erprobt sind die Skills auf einer echten Forge, auf einem aus der
+früheren Vorschau umgestellten Kanal oder über mehrere Tage.
 
 ## Installieren und festschreiben
 
