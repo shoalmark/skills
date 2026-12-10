@@ -51,8 +51,10 @@ def _init_git(root, files):
     return git
 
 
-def _scan_git(root, rev="HEAD", as_json=True):
+def _scan_git(root, rev="HEAD", as_json=True, companions=()):
     cmd = [sys.executable, "-I", str(SCANNER), rev]
+    for comp in companions:
+        cmd.extend(["--with", comp])
     if as_json:
         cmd.append("--json")
     proc = subprocess.run(
@@ -66,6 +68,18 @@ def _scan_git(root, rev="HEAD", as_json=True):
     if proc.returncode != 0:
         raise AssertionError("scanner exited " + str(proc.returncode) + ": " + proc.stderr)
     return json.loads(proc.stdout) if as_json else proc.stdout
+
+
+def _scan_exit(root, args):
+    proc = subprocess.run(
+        [sys.executable, "-I", str(SCANNER), *args],
+        cwd=root,
+        env=_git_env(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return proc.returncode, proc.stderr
 
 
 def _scan_path(root, as_json=True):
@@ -354,6 +368,242 @@ def run_checks(results=None):
                 "CHEAT lean_rfl_only_file Theater.lean",
             )),
             text_out,
+        )
+        check(
+            "Single-repo scan omits companions and cross_repo keys (backwards-compatible)",
+            "companions" not in r1 and "cross_repo" not in r1,
+            str(sorted(r1.keys())),
+        )
+
+        # 7. Multi-repo companion verification (--with spec, vectors, proofs)
+        import hashlib
+        spec_dir = base / "comp-spec"
+        spec_dir.mkdir()
+        env_toml = (
+            "[define.first-line]\n"
+            'text = "first"\n\n'
+            "[rule.frame]\n"
+            'of = "file"\n\n'
+            "[code.h-frame]\n"
+            "exit = 1\n\n"
+            "[code.h-id]\n"
+            "exit = 1\n\n"
+            "[code.h-id-sender]\n"
+            "exit = 1\n"
+        )
+        env_sha = hashlib.sha256(env_toml.encode("utf-8")).hexdigest()
+        _init_git(spec_dir, {"spec/envelope.toml": env_toml})
+
+        vec_dir = base / "comp-vectors"
+        vec_dir.mkdir()
+        _write_tree(vec_dir, {
+            "envelope/c1/expect.toml": 'verdict = "pass"\n',
+            "envelope/c2/expect.toml": 'verdict = "refuse"\n',
+            "record/r1/expect.toml": 'verdict = "read"\n',
+        })
+
+        proofs_dir = base / "comp-proofs"
+        proofs_dir.mkdir()
+        _init_git(proofs_dir, {
+            "lean-toolchain": "leanprover/lean4:v4.36.0\n",
+            "lakefile.toml": 'name = "proofs"\n[[lean_exe]]\nname = "oracle"\n',
+            "Proofs/Model.lean": (
+                "theorem inv (n : Nat) : n + 0 = n := by\n"
+                "  induction n with\n"
+                "  | zero => rfl\n"
+                "  | succ k ih => simp [ih]\n"
+            ),
+            "Proofs/Oracle.lean": 'def suiteDir : String := "vectors/envelope/"\n',
+            "Audit.lean": "#print axioms inv\n",
+        })
+
+        impl_dir = base / "comp-impl"
+        impl_dir.mkdir()
+        stale_sha = "f" * 64
+        _init_git(impl_dir, {
+            "editions/CONTRACT.toml": (
+                'sha256 = "' + env_sha + '"\n'
+                'stale = "' + stale_sha + '"\n'
+            ),
+            "crates/core/src/lib.rs": (
+                'pub const ERR1: &str = "h-frame";\n'
+                'pub const ERR2: &str = "h-id-sender";\n'
+                'pub fn record_note() -> &\'static str { "record" }\n'
+            ),
+            "crates/core/tests/vectors.rs": 'const SUITE_DIR: &str = "vectors/envelope/";\n',
+        })
+
+        rmulti = _scan_git(
+            impl_dir,
+            companions=(
+                "spec=" + str(spec_dir),
+                "vectors=" + str(vec_dir),
+                "proofs=" + str(proofs_dir),
+            ),
+        )
+        cr = rmulti["cross_repo"]
+        check(
+            "CONTRACT.toml is classified as pin_file and not contract_file",
+            rmulti["pillar1"]["pin_files"] == ["editions/CONTRACT.toml"]
+            and not rmulti["pillar1"]["contract_files"],
+            str(rmulti["pillar1"]),
+        )
+        check(
+            "Cross-repo pin_checks separates matched companion hash from unmatched stale pin",
+            len(cr["pin_checks"]["matched"]) == 1
+            and cr["pin_checks"]["matched"][0]["digest"] == env_sha
+            and "spec:spec/envelope.toml" in cr["pin_checks"]["matched"][0]["matches"]
+            and len(cr["pin_checks"]["unmatched"]) == 1
+            and cr["pin_checks"]["unmatched"][0]["digest"] == stale_sha,
+            str(cr["pin_checks"]),
+        )
+        check(
+            "Cross-repo spec_coverage uses exact identifier boundaries (h-id-sender does not match h-id)",
+            cr["spec_coverage"]["codes_total"] == 3
+            and cr["spec_coverage"]["codes_referenced"] == 2
+            and cr["spec_coverage"]["codes_missing"] == ["h-id"]
+            and cr["spec_coverage"]["rules_total"] == 1
+            and cr["spec_coverage"]["defines_total"] == 1,
+            str(cr["spec_coverage"]),
+        )
+        suites_by_name = {s["suite"]: s for s in cr["vector_coverage"]["suites"]}
+        check(
+            "Cross-repo vector_coverage counts cases per suite and flags unreferenced suites",
+            cr["vector_coverage"]["total_cases"] == 3
+            and suites_by_name["envelope"]["cases"] == 2
+            and suites_by_name["envelope"]["referenced_in_primary"] is True
+            and suites_by_name["record"]["cases"] == 1
+            and suites_by_name["record"]["referenced_in_primary"] is False,
+            str(cr["vector_coverage"]),
+        )
+        check(
+            "Cross-repo proof_coverage aggregates Lean metrics and oracle suite refs with zero cheats",
+            cr["proof_coverage"]["lean_files"] == 3
+            and cr["proof_coverage"]["theorems_structural"] == 1
+            and cr["proof_coverage"]["print_axioms_count"] == 1
+            and len(cr["proof_coverage"]["lean_executables"]) == 1
+            and "envelope" in cr["proof_coverage"]["vector_suite_refs"]
+            and not cr["companion_cheats"],
+            str(cr["proof_coverage"]) + " cheats=" + str(cr["companion_cheats"]),
+        )
+
+        # 8. Companion cheats and dirty git companion working tree are surfaced
+        dirty_proofs = base / "comp-proofs-dirty"
+        dirty_proofs.mkdir()
+        _init_git(dirty_proofs, {
+            "lean-toolchain": "leanprover/lean4:v4.36.0\n",
+            "Bad.lean": "theorem nope : False := by\n  sorry\n",
+        })
+        (dirty_proofs / "untracked.txt").write_text("dirty\n", encoding="utf-8")
+        rdirty = _scan_git(impl_dir, companions=("proofs=" + str(dirty_proofs),))
+        tdirty = _scan_git(impl_dir, as_json=False, companions=("proofs=" + str(dirty_proofs),))
+        check(
+            "Companion dirty state and sorry cheat propagate into JSON and text output",
+            rdirty["companions"]["proofs"]["dirty"] is True
+            and any(c["kind"] == "lean_sorry" and c["companion"] == "proofs" for c in rdirty["cross_repo"]["companion_cheats"])
+            and "DIRTY_WORKING_TREE" in tdirty
+            and "CHEAT companion:proofs lean_sorry Bad.lean:2" in tdirty
+            and "UNMATCHED_PIN" in tdirty,
+            tdirty,
+        )
+
+        # 9. Fail-closed errors on invalid --with arguments
+        bad_cases = [
+            (["HEAD", "--with", str(spec_dir)], "missing role="),
+            (["HEAD", "--with", "bogus=" + str(spec_dir)], "unknown role"),
+            (["HEAD", "--with", "spec=" + str(base / "does-not-exist")], "missing path"),
+            (["HEAD", "--with", "spec=" + str(spec_dir), "--with", "spec=" + str(spec_dir)], "duplicate target"),
+        ]
+        bad_ok = all(_scan_exit(impl_dir, argv)[0] == 2 for argv, _ in bad_cases)
+        check("Invalid or duplicate --with flags fail closed with exit 2", bad_ok)
+
+        # 10. Python 3.9 regex contract extractor matches tomllib output
+        import importlib.util
+        spec_mod = importlib.util.spec_from_file_location("scan_pillars", str(SCANNER))
+        mod = importlib.util.module_from_spec(spec_mod)
+        spec_mod.loader.exec_module(mod)
+        rc, rr, rd = mod._extract_contract_symbols_regex(env_toml)
+        check(
+            "Python 3.9 regex contract fallback matches tomllib symbol extraction",
+            rc == {"h-frame", "h-id", "h-id-sender"} and rr == {"frame"} and rd == {"first-line"},
+            str((rc, rr, rd)),
+        )
+
+        # 11. Adversarial hardening regressions (I1 comments, I2 Lean backdoors, I3 Rust single-line cfg(test) + src/test_*, I5 non-TOML spec)
+        adv_spec = base / "adv-spec"
+        adv_spec.mkdir()
+        _init_git(adv_spec, {
+            "spec/envelope.toml": "[code.h-real]\nexit = 1\n[code.h-comment-only]\nexit = 1\n",
+        })
+        adv_impl = base / "adv-impl"
+        adv_impl.mkdir()
+        _init_git(adv_impl, {
+            "crates/core/src/lib.rs": (
+                'pub const REAL: &str = "h-real";\n'
+                "// TODO: implement h-comment-only\n"
+                "/* block comment h-comment-only */\n"
+                "#[cfg(test)] fn one_line_test() { let _ = Some(1).unwrap(); }\n"
+                "pub fn prod_after_oneline() { let _ = Some(1).unwrap(); unreachable!(); }\n"
+            ),
+            "crates/core/src/test_helpers.rs": "pub fn prod_in_test_named_src() { let _ = Some(1).unwrap(); }\n",
+        })
+        radv = _scan_git(adv_impl, companions=("spec=" + str(adv_spec),))
+        check(
+            "I1: comment-only code mentions do not count as spec_coverage references",
+            radv["cross_repo"]["spec_coverage"]["codes_referenced"] == 1
+            and radv["cross_repo"]["spec_coverage"]["codes_missing"] == ["h-comment-only"],
+            str(radv["cross_repo"]["spec_coverage"]),
+        )
+        check(
+            "I3: single-line #[cfg(test)] does not mask subsequent prod unwrap/unreachable, and src/test_helpers.rs is scanned as prod",
+            "crates/core/src/lib.rs:5" in radv["pillar3"]["rust_unwraps_non_test"]
+            and "crates/core/src/lib.rs:5" in radv["pillar3"]["rust_panics_non_test"]
+            and "crates/core/src/test_helpers.rs:1" in radv["pillar3"]["rust_unwraps_non_test"]
+            and "crates/core/src/lib.rs:4" not in radv["pillar3"]["rust_unwraps_non_test"],
+            str(radv["pillar3"]),
+        )
+
+        adv_lean = base / "adv-lean"
+        adv_lean.mkdir()
+        _init_git(adv_lean, {
+            "lean-toolchain": "leanprover/lean4:v4.36.0\n",
+            "Backdoor.lean": (
+                "@[implemented_by fastFake]\n"
+                "def model (n : Nat) : Nat := n\n"
+                "unsafe def fastFake (n : Nat) : Nat := 0\n"
+                "partial def loop (n : Nat) : Nat := loop n\n"
+                "theorem sneaky : False := exact sorryAx False false\n"
+            ),
+        })
+        rl = _scan_git(adv_lean)
+        tl = _scan_git(adv_lean, as_json=False)
+        check(
+            "I2: Lean scanner catches sorryAx, @[implemented_by], unsafe def, and partial def",
+            rl["pillar2"]["sorries"] == ["Backdoor.lean:5"]
+            and rl["pillar2"]["implemented_bys"] == ["Backdoor.lean:1"]
+            and rl["pillar2"]["unsafes"] == ["Backdoor.lean:3"]
+            and rl["pillar2"]["partials"] == ["Backdoor.lean:4"]
+            and rl["pillar2"]["theorems_structural"] == 0
+            and rl["pillar2"]["theorems_incomplete"] == 1
+            and "CHEAT lean_implemented_by Backdoor.lean:1" in tl
+            and "CHEAT lean_unsafe Backdoor.lean:3" in tl,
+            str(rl["pillar2"]),
+        )
+
+        # I5: multiline TOML string guard + unextractable non-TOML spec warning
+        ml_toml = 'desc = """\n[code.h-fake-in-string]\n"""\n[code.h-true]\nexit = 1\n'
+        mc, _, _ = mod._extract_contract_symbols_regex(ml_toml)
+        json_spec = base / "json-spec"
+        json_spec.mkdir()
+        _init_git(json_spec, {"spec/schema.json": '{"type": "object"}\n'})
+        rjs = _scan_git(adv_impl, companions=("spec=" + str(json_spec),))
+        tjs = _scan_git(adv_impl, as_json=False, companions=("spec=" + str(json_spec),))
+        check(
+            "I5: regex fallback ignores multiline string headers and non-TOML spec warns unextractable",
+            mc == {"h-true"}
+            and rjs["cross_repo"]["spec_coverage"]["unextractable_contracts"] == ["spec:spec/schema.json"]
+            and "unextractable_contract_format" in tjs,
+            str((mc, rjs["cross_repo"]["spec_coverage"])),
         )
 
     return results

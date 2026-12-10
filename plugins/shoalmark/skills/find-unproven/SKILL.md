@@ -20,13 +20,20 @@ in; section keys, ids, file names, front-matter keys, `find-unproven` and `prove
    folder>/evidence/proofs/`; ignore nothing else. The tracker folder is `tracker_dir` in `shoalmark.toml`, or
    `docs/work-tracker` where the file sets none. Without `shoalmark.toml`, ask where to write; never write into the
    repository unasked. When the person names a standalone package or folder outside git, confirm the folder path,
-   record its name and scan date in place of a commit id, and ask where to write. Name every part not checked out
-   or not locally present: it bounds steps 2 to 9.
+   record its name and scan date in place of a commit id, and ask where to write. When the person names local
+   companion repositories or folders (`spec`, `vectors`, `proofs`, `reference`, `impl`, or `companion`), print
+   `git rev-parse HEAD` and `git status --porcelain --untracked-files=all` for each git companion too, stop if a git
+   companion is dirty unless they ask to scan a non-git folder, and never write into any companion. Name every part
+   not checked out or not locally present: it bounds steps 2 to 9.
 2. Scan: run `python3 -I <this skill folder>/scan_pillars.py HEAD` (or `--path <folder>` for a named folder outside
-   git). Keep its full inventory: detected contracts, vector suites, planted-fault candidates, Lean toolchains and
-   theorems, `#print axioms` audits, executable oracles, skip files, purity lints, fuzz targets, boundary tests,
-   unfollowed symlinks, untraversed submodules, unreadable files, and every SHA-256 it prints. Never rely on the
-   scanner's counts alone; inspect the flagged files directly by `file:line` before grading.
+   git), adding `--with <role>=<path>` (or `<path>@<rev>` for a git commit) for every named local companion. Where
+   the primary repository holds an external pin file (such as `CONTRACT.toml` or `PINS.toml`) and no companion was
+   passed, ask once whether local checkouts are available to attach with `--with`; otherwise proceed single-repo and
+   name the uninspected external repositories in `## limits`. Keep the scanner's full inventory: detected contracts,
+   vector suites, planted-fault candidates, Lean toolchains and theorems, `#print axioms` audits, executable oracles,
+   skip files, purity lints, fuzz targets, boundary tests, companion inventories, cross-repo pin/code/vector/proof
+   checks, unfollowed symlinks, untraversed submodules, unreadable files, and every SHA-256 it prints. Never rely on
+   the scanner's counts alone; inspect the flagged files directly by `file:line` before grading.
 3. Scope: list every distinct subsystem, crate, package, specification, or tool in the repository and decide which
    of the four pillars apply to it, with a one-line reason:
    - **All four pillars:** protocol specifications, state machines, parsers of untrusted input, cryptographic or
@@ -61,33 +68,36 @@ in; section keys, ids, file names, front-matter keys, `find-unproven` and `prove
    repositories (across supported object formats, symlinks, submodules, line endings, shallow/partial clones,
    rewrites, and merge commits), and live forge/CI checks; and whether adversarial or crash-recovery drills exist.
 8. Grade proven strength and expose cheats:
-   - Record every mechanical cheat and escape hatch in one table with exact `file:line`: `sorry`, `admit`, custom
-     `axiom`, `native_decide`, `rfl`-only theorem files, floating toolchains or CI actions, `PENDING` entries,
-     `#[ignore]`/`skip`/`xfail` markers, and circular single-author checks without independent review or planted
-     faults.
+   - Record every mechanical cheat and escape hatch across the primary repository and every attached companion in one
+     table with exact `file:line`: `sorry`, `sorryAx`, `admit`, custom `axiom`, `native_decide`, `@[implemented_by]`,
+     Lean `unsafe`, `rfl`-only theorem files, floating toolchains or CI actions, unmatched external pins, `PENDING`
+     entries, `#[ignore]`/`skip`/`xfail` markers, and circular single-author checks without independent review or
+     planted faults.
    - Grade each in-scope component × applicable pillar as **`solid`**, **`partial`**, or **`absent`**, stating
-     **both** what is genuinely proven (with counts, `file:line`, and an honest faithfulness rating) and what
-     remains unproven. A pillar carrying any active cheat in scope is never `solid`.
+     **both** what is genuinely proven (with counts, `file:line`, cross-repo coverage where companions were attached,
+     and an honest faithfulness rating) and what remains unproven. A pillar carrying any active cheat in scope — in
+     the primary repository or an attached companion — is never `solid`.
 9. Rank and gate verdict: list every unproven item with an id, component, pillar, what could still fail, and
-   `file:line` evidence. Rank items in strict dependency order — Pillar 1 before 2, 2 before 3, 3 before 4 — then
-   by severity (state corruption, consensus split, crash/DoS on untrusted input), then by size (S/M/L). Give one
-   overall gate verdict: **`gate-ready`** only when every applicable pillar of every in-scope component is `solid`,
-   no cheat stands, and no blocking unproven item remains; otherwise **`not-ready`**, naming the blocking ids.
+   `file:line` evidence (including missing contract codes, unwired vector suites, or unmatched pins from cross-repo
+   checks). Rank items in strict dependency order — Pillar 1 before 2, 2 before 3, 3 before 4 — then by severity
+   (state corruption, consensus split, crash/DoS on untrusted input), then by size (S/M/L). Give one overall gate
+   verdict: **`gate-ready`** only when every applicable pillar of every in-scope component is `solid`, no cheat or
+   unmatched pin stands, and no blocking unproven item remains; otherwise **`not-ready`**, naming the blocking ids.
 10. Report: write `<tracker folder>/evidence/proofs/<date>-<short snapshot sha>.md` (date as `YYYY-MM-DD`, sha
     from `git rev-parse --short HEAD`, or `<date>-<folder>.md` for a non-git folder), or the agreed destination
     without a tracker folder. Begin each part with its heading line, exactly as written here and nothing more, in
-    this order: `## snapshot`, snapshot sha or target, scanner version, and hashes of inspected files; `## scope`,
-    component classification and applicable pillars; `## proven`, what is already proven, counts, grades, and
-    faithfulness assessment; `## cheats`, every mechanical cheat or escape hatch (`none` when clean); `## unproven`,
-    remaining gaps grouped by the four failure classes; `## ranking`, ordered build plan and gate verdict;
-    `## limits`, parts not read, not locally present, not statically parseable, and confirmation that no build,
-    test suite, proof checker, or fuzzer was executed. Write its sha256 to `<file>.sha256` beside it, never inside
-    it.
+    this order: `## snapshot`, primary and companion snapshot shas or targets, scanner version, and hashes of
+    inspected files; `## scope`, component classification and applicable pillars; `## proven`, what is already
+    proven, counts, grades, and faithfulness assessment; `## cheats`, every mechanical cheat or escape hatch (`none`
+    when clean); `## unproven`, remaining gaps grouped by the four failure classes; `## ranking`, ordered build plan
+    and gate verdict; `## limits`, parts not read, not locally present, not statically parseable, and confirmation
+    that no build, test suite, proof checker, or fuzzer was executed. Write its sha256 to `<file>.sha256` beside it,
+    never inside it.
 11. Close: in your last message, not only in the report, give the person: (a) the pillar scorecard and a concise
     summary of what is already solidly proven and how strong each proof is; (b) every cheat by id and `file:line`;
     (c) the top unproven gaps in pillar order and the overall gate verdict; and (d) ask which unproven item to
-    tackle next (noting `prove-unproven` as the follow-up workflow when installed, and reminding the person that
-    actually running compilers, test suites, Lean builds, or fuzzers is a separate task).
+    tackle next (linking [prove-unproven](../prove-unproven/SKILL.md) as the follow-up workflow, and reminding the
+    person that actually running compilers, test suites, Lean builds, or fuzzers is a separate task).
 
 Never run a test suite, a compiler, a proof checker, a fuzzer, a browser, or the repository's own gates, use the
 network, print a secret, or edit repository code. Open no record on a security subject and name the class left out

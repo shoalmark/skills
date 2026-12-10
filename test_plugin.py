@@ -69,6 +69,13 @@ FRONT_MATTER = {
         "when there is no tracker folder. Use before locking a specification, cutting a release, or deciding what to "
         "prove next.",
         WORKS_ANYWHERE),
+    "prove-unproven": (
+        "Close one unproven verification gap or proof cheat from find-unproven's report across the four pillars of "
+        "verification, with a kill-proof check and a mechanical delta gate that blocks new cheats, deleted proof "
+        "assets, and companion tampering. Work on a new branch; write the actions, verification output, kill-proof "
+        "evidence and limits to the tracker folder's evidence/proofs/. Use after find-unproven or when asked to prove "
+        "an unproven gap.",
+        WORKS_ANYWHERE),
 }
 HAIL_FRONT_MATTER = {
     "install-hook": (
@@ -112,6 +119,7 @@ UNPROVEN_LANGUAGE_SENTENCE = (
 )
 REPORT_KEY = re.compile(r"`##[ ]([^`]*)`")
 PRUNE_READS = {2: ("snapshot", "limits"), 8: ("disagreements", "obsolete")}
+PROVE_READS = {2: ("snapshot", "limits"), 3: ("cheats", "unproven", "ranking")}
 LANG_PATTERN = "[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*"
 LANGUAGE_CLAUSES = (
     "talk with the person, in their language:",
@@ -218,6 +226,8 @@ jobs:
         run: python -u test_prune_drift.py
       - name: test_find_unproven.py
         run: python -u test_find_unproven.py
+      - name: test_prove_unproven.py
+        run: python -u test_prove_unproven.py
       - name: test_hail_cases.py
         run: python -u test_hail_cases.py
       - name: test_channel_check.py
@@ -818,13 +828,16 @@ def run_checks(results=None):
               "Stop when you meet a secret",
               "write nothing about it and tell the person",
               "not a stop")))
-    check("find-unproven step 11: close with proven summary, cheats, top gaps and next-step ask",
+    unproven_close = unproven_text.partition("11. Close:")[2].split(" Never run a test suite,", 1)[0]
+    prove_link = re.search(r"\[prove-unproven\]\(([^)]+)\)", unproven_close)
+    check("find-unproven step 11: close with proven summary, cheats, top gaps and the prove-unproven link",
           all(clause in unproven_text for clause in (
               "11. Close:",
               "in your last message, not only in the report",
               "overall gate verdict",
               "prove-unproven"))
-          and 0 <= unproven_text.find("10. ") < unproven_text.find("11. Close:"))
+          and 0 <= unproven_text.find("10. ") < unproven_text.find("11. Close:")
+          and prove_link is not None and (unproven_folder / prove_link.group(1)).is_file())
     unproven_step10 = _key_spans(_raw_steps(unproven_raw).get(10, ""))
     check("find-unproven step 10 holds exactly the seven `## <key>` spans as written, in order",
           unproven_step10 == list(UNPROVEN_REPORT_SPANS),
@@ -836,6 +849,47 @@ def run_checks(results=None):
     check("find-unproven holds its language sentence exactly as pinned, as its own paragraph",
           UNPROVEN_LANGUAGE_SENTENCE in _paragraphs(unproven_raw),
           "found: " + (repr(found_unproven_lang[0]) if found_unproven_lang else "nothing"))
+
+    prove_folder = skills / "prove-unproven"
+    prove_raw = (prove_folder / "SKILL.md").read_text(encoding="utf-8")
+    prove_text = " ".join(prove_raw.split())
+    check("prove-unproven ships its mechanical delta gate check_delta.py",
+          (prove_folder / "check_delta.py").is_file())
+    find_unproven_link = re.search(r"\[find-unproven\]\(([^)]+)\)", _steps(prove_raw).get(1, ""))
+    check("prove-unproven step 1 links find-unproven by relative path and snapshots companion pins",
+          find_unproven_link is not None
+          and (prove_folder / find_unproven_link.group(1)).is_file()
+          and "--save-pins" in _steps(prove_raw).get(1, ""))
+    check("prove-unproven holds its language sentence exactly as pinned, as its own paragraph",
+          UNPROVEN_LANGUAGE_SENTENCE in _paragraphs(prove_raw))
+    prove_unknown = [span for span in _key_spans(prove_raw) if span not in UNPROVEN_REPORT_SPANS]
+    check("prove-unproven holds no `##` span outside find-unproven's seven, as written", not prove_unknown,
+          "unknown: " + ", ".join(repr(span) for span in prove_unknown))
+    prove_raw_steps = _raw_steps(prove_raw)
+    prove_unread = ["step " + str(number) + ": ## " + key for number, keys in sorted(PROVE_READS.items())
+                    for key in keys if "## " + key not in _key_spans(prove_raw_steps.get(number, ""))]
+    check("prove-unproven holds each key it reads, as written, at the step that reads it", not prove_unread,
+          "missing: " + ", ".join(prove_unread))
+    check("prove-unproven enforces two-seat separation, non-vacuity, kill-proof gates, and check_delta.py",
+          all(clause in prove_text for clause in (
+              "never self-certify `gate-ready`",
+              "built-unreviewed",
+              "Kill-proof gate:",
+              "Non-vacuity gate:",
+              "check_delta.py",
+              "Spec Disagreement")))
+    check("prove-unproven closing paragraph: secrets and unrecorded weaknesses stop; documented gaps do not",
+          all(clause in prove_text for clause in (
+              "Never push, merge, rewrite history, use the network, edit any `--with` companion",
+              "Stop when you meet a secret",
+              "name only the class left out as a limit, and tell the person",
+              "is not a stop")))
+    check("prove-unproven step 11: close with delta, kill-proof summary, disagreements and review status",
+          all(clause in prove_text for clause in (
+              "11. Close:",
+              "in your last message, not only in the report",
+              "built-unreviewed"))
+          and 0 <= prove_text.find("10. ") < prove_text.find("11. Close:"))
     return results
 
 

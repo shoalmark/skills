@@ -9,9 +9,14 @@ import re
 import subprocess
 import sys
 import tokenize
+try:
+    import tomllib
+except ImportError:  # pragma: no cover - Python < 3.11 fallback
+    tomllib = None
 
 
-SCANNER_VERSION = "1.0.0"
+SCANNER_VERSION = "1.1.0"
+COMPANION_ROLES = ("spec", "vectors", "proofs", "reference", "impl", "companion")
 
 # Directories skipped in --path mode (never traversed for generated/VCS artifacts).
 SKIP_DIRS = {
@@ -35,7 +40,7 @@ CONTRACT_TOML_RE = re.compile(
     re.IGNORECASE,
 )
 VECTOR_DIR_RE = re.compile(
-    r"(?:^|/)(?:cases|vectors|conformance|golden|hail-tests|fixtures)/",
+    r"(?:^|/)(?:cases|vectors|conformance|golden|hail-tests|hail-vectors|fixtures)/",
     re.IGNORECASE,
 )
 PLANTED_RE = re.compile(r"(?:planted|mutat|faults?[_-]?test|check_planted|inject[_-]?fault)", re.IGNORECASE)
@@ -48,14 +53,24 @@ PENDING_NAME_RE = re.compile(r"(?:^|/)PENDING(?:\.[A-Za-z0-9_-]+)?$")
 WORKFLOW_RE = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
 GH_ACTION_USES_RE = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)")
 GH_SHA_PIN_RE = re.compile(r"@[0-9a-f]{40}$")
-PIN_FILE_RE = re.compile(r"(?:^|/)(?:PINS\.toml|SHA256SUMS[^/]*|.*manifest.*\.txt)$")
+PIN_FILE_RE = re.compile(
+    r"(?:^|/)(?:CONTRACT\.toml|PINS\.toml|SHA256SUMS[^/]*|.*manifest.*\.txt)$"
+)
+HEX_PIN_RE = re.compile(r"(?<![0-9a-fA-F])([0-9a-f]{64}|[0-9a-f]{40})(?![0-9a-fA-F])")
+CASE_FILE_RE = re.compile(r"(?:^|/)([^/]+)/(?:expect|case)\.(?:toml|json)$", re.IGNORECASE)
+CODE_SEARCH_EXTS = {".rs", ".py", ".pyw", ".go", ".ts", ".js", ".c", ".h", ".cpp", ".lean", ".sh"}
 LEAN_TOOLCHAIN_RE = re.compile(r"(?:^|/)lean-toolchain$")
 LEAN_FLOATING_RE = re.compile(r"(?:^|:)(?:stable|nightly|latest|main|master)$", re.IGNORECASE)
 LAKEFILE_RE = re.compile(r"(?:^|/)lakefile\.(?:toml|lean)$")
 
-LEAN_WORD_SORRY = re.compile(r"\bsorry\b")
+LEAN_WORD_SORRY = re.compile(r"\b(?:sorry|sorryAx)\b")
 LEAN_WORD_ADMIT = re.compile(r"\badmit\b")
 LEAN_WORD_NATIVE_DECIDE = re.compile(r"\bnative_decide\b")
+LEAN_IMPLEMENTED_BY_RE = re.compile(r"@\[[^\]]*\bimplemented_by\b[^\]]*\]")
+LEAN_UNSAFE_RE = re.compile(
+    r"(?:^|\s)unsafe\s+(?:def|axiom|opaque|theorem|lemma|structure|inductive|class|instance|partial)\b"
+)
+LEAN_PARTIAL_RE = re.compile(r"(?:^|\s)partial\s+def\b")
 LEAN_AXIOM_DECL = re.compile(
     r"^\s*(?:(?:private|protected|noncomputable|unsafe)\s+)*axiom\s+([A-Za-z_][A-Za-z0-9_'.]*)"
 )
@@ -66,7 +81,7 @@ LEAN_THEOREM_START = re.compile(
 )
 LEAN_TOP_DECL = re.compile(
     r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|scoped|local|partial|unsafe|meta)\s+)*"
-    r"(?:theorem|lemma|def|abbrev|structure|inductive|class|instance|axiom|opaque|"
+    r"(?:theorem|lemma|example|def|abbrev|structure|inductive|class|instance|axiom|opaque|mutual|"
     r"namespace|end|section|variable|universe|open|import|export|set_option|#)"
 )
 
@@ -78,10 +93,15 @@ TEST_LIKE_PATH_RE = re.compile(
     r"(?:^|/)test_[^/]+$|_tests?\.[^/]+$|(?:^|/)tests?\.rs$",
     re.IGNORECASE,
 )
+RUST_TEST_DIR_RE = re.compile(
+    r"(?:^|/)(?:tests?|fuzz|interop|drills?|e2e|benches|\.github/workflows)(?:/|$)",
+    re.IGNORECASE,
+)
+RUST_SRC_DIR_RE = re.compile(r"(?:^|/)src/")
 RUST_UNSAFE_RE = re.compile(r"\bunsafe\s*(?:\{|fn\b|impl\b|trait\b)")
-RUST_PANIC_RE = re.compile(r"\b(?:todo|unimplemented|panic)!\s*\(")
+RUST_PANIC_RE = re.compile(r"\b(?:todo|unimplemented|panic|unreachable)!\s*\(")
 RUST_UNWRAP_RE = re.compile(r"\.(?:unwrap|expect)\s*\(")
-RUST_CLOCK_RE = re.compile(r"\b(?:SystemTime::now|Instant::now)\b")
+RUST_CLOCK_RE = re.compile(r"\b(?:SystemTime::now|Instant::now|Utc::now|Local::now|Timestamp::now)\b")
 RUST_FUZZ_MACRO_RE = re.compile(r"\bfuzz_target!\s*\(")
 
 BOUNDARY_SSH_RE = re.compile(r"\bssh-keygen\b|sk-ssh-ed25519|FIDO2|USER_PRESENT", re.IGNORECASE)
@@ -411,6 +431,206 @@ def strip_rust_comments_and_strings(text):
 # Per-language static analyzers
 # ---------------------------------------------------------------------------
 
+def strip_comments_keep_strings(path, text):
+    """Strip comments while preserving string literals and exact line numbers (for symbol search)."""
+    ext = Path(path).suffix.lower()
+    if ext in (".rs", ".go", ".ts", ".js", ".c", ".h", ".cpp"):
+        out = []
+        i, n = 0, len(text)
+        block_depth = 0
+        in_line = False
+        while i < n:
+            ch = text[i]
+            nxt = text[i + 1] if i + 1 < n else ""
+            if in_line:
+                if ch == "\n":
+                    in_line = False
+                    out.append("\n")
+                else:
+                    out.append(" ")
+                i += 1
+                continue
+            if block_depth > 0:
+                if ch == "/" and nxt == "*" and ext == ".rs":
+                    block_depth += 1
+                    out.append("  ")
+                    i += 2
+                elif ch == "*" and nxt == "/":
+                    block_depth -= 1
+                    out.append("  ")
+                    i += 2
+                elif ch == "\n":
+                    out.append("\n")
+                    i += 1
+                else:
+                    out.append(" ")
+                    i += 1
+                continue
+            if ch == "/" and nxt == "/":
+                in_line = True
+                out.append("  ")
+                i += 2
+                continue
+            if ch == "/" and nxt == "*":
+                block_depth = 1
+                out.append("  ")
+                i += 2
+                continue
+            if ext == ".rs" and ch in ("r", "b") and i + 1 < n:
+                prev = text[i - 1] if i > 0 else " "
+                if not (prev.isalnum() or prev == "_"):
+                    j = i + 1
+                    if ch == "b" and j < n and text[j] == "r":
+                        j += 1
+                    if (ch == "r") or (ch == "b" and j > i + 1):
+                        hashes = 0
+                        while j < n and text[j] == "#":
+                            hashes += 1
+                            j += 1
+                        if j < n and text[j] == '"':
+                            end_seq = '"' + ("#" * hashes)
+                            k = j + 1
+                            out.append(text[i:k])
+                            while k < n:
+                                if text.startswith(end_seq, k):
+                                    out.append(end_seq)
+                                    k += len(end_seq)
+                                    break
+                                out.append(text[k])
+                                k += 1
+                            i = k
+                            continue
+            if ch == '"':
+                out.append(ch)
+                i += 1
+                while i < n:
+                    c = text[i]
+                    if c == "\\" and i + 1 < n:
+                        out.append(text[i:i + 2])
+                        i += 2
+                    elif c == '"':
+                        out.append(c)
+                        i += 1
+                        break
+                    else:
+                        out.append(c)
+                        i += 1
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
+
+    if ext in (".py", ".pyw", ".sh"):
+        out = []
+        i, n = 0, len(text)
+        quote = None
+        in_line = False
+        while i < n:
+            ch = text[i]
+            if in_line:
+                if ch == "\n":
+                    in_line = False
+                    out.append("\n")
+                else:
+                    out.append(" ")
+                i += 1
+                continue
+            if quote is not None:
+                if ch == "\\" and i + 1 < n and quote != "'":
+                    out.append(text[i:i + 2])
+                    i += 2
+                elif text.startswith(quote, i):
+                    out.append(quote)
+                    i += len(quote)
+                    quote = None
+                else:
+                    out.append(ch)
+                    i += 1
+                continue
+            if ext in (".py", ".pyw") and text[i:i + 3] in ('"""', "'''"):
+                quote = text[i:i + 3]
+                out.append(quote)
+                i += 3
+                continue
+            if ch in ('"', "'"):
+                quote = ch
+                out.append(ch)
+                i += 1
+                continue
+            if ch == "#":
+                in_line = True
+                out.append(" ")
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
+        return "".join(out)
+
+    if ext == ".lean":
+        out = []
+        i, n = 0, len(text)
+        block_depth = 0
+        in_line = False
+        in_str = False
+        while i < n:
+            ch = text[i]
+            nxt = text[i + 1] if i + 1 < n else ""
+            if in_line:
+                if ch == "\n":
+                    in_line = False
+                    out.append("\n")
+                else:
+                    out.append(" ")
+                i += 1
+                continue
+            if block_depth > 0:
+                if ch == "/" and nxt == "-":
+                    block_depth += 1
+                    out.append("  ")
+                    i += 2
+                elif ch == "-" and nxt == "/":
+                    block_depth -= 1
+                    out.append("  ")
+                    i += 2
+                elif ch == "\n":
+                    out.append("\n")
+                    i += 1
+                else:
+                    out.append(" ")
+                    i += 1
+                continue
+            if in_str:
+                if ch == "\\" and i + 1 < n:
+                    out.append(text[i:i + 2])
+                    i += 2
+                elif ch == '"':
+                    in_str = False
+                    out.append(ch)
+                    i += 1
+                else:
+                    out.append(ch)
+                    i += 1
+                continue
+            if ch == "-" and nxt == "-":
+                in_line = True
+                out.append("  ")
+                i += 2
+            elif ch == "/" and nxt == "-":
+                block_depth = 1
+                out.append("  ")
+                i += 2
+            elif ch == '"':
+                in_str = True
+                out.append(ch)
+                i += 1
+            else:
+                out.append(ch)
+                i += 1
+        return "".join(out)
+
+    return text
+
+
 def analyze_lean_file(path, text):
     stripped = strip_lean_comments_and_strings(text)
     lines = stripped.splitlines()
@@ -418,6 +638,9 @@ def analyze_lean_file(path, text):
     admits = []
     native_decides = []
     custom_axioms = []
+    implemented_bys = []
+    unsafes = []
+    partials = []
     print_axioms = []
     theorems = []
 
@@ -428,6 +651,12 @@ def analyze_lean_file(path, text):
             admits.append(path + ":" + str(lineno))
         if LEAN_WORD_NATIVE_DECIDE.search(line):
             native_decides.append(path + ":" + str(lineno))
+        if LEAN_IMPLEMENTED_BY_RE.search(line):
+            implemented_bys.append(path + ":" + str(lineno))
+        if LEAN_UNSAFE_RE.search(line):
+            unsafes.append(path + ":" + str(lineno))
+        if LEAN_PARTIAL_RE.search(line):
+            partials.append(path + ":" + str(lineno))
         m_ax = LEAN_AXIOM_DECL.match(line)
         if m_ax:
             custom_axioms.append({"where": path + ":" + str(lineno), "name": m_ax.group(1)})
@@ -455,7 +684,12 @@ def analyze_lean_file(path, text):
         m_trivial = re.search(r":=\s*(?:by\s+)?(rfl|trivial|decide)\s*;?$", block_norm)
         m_simp_only = re.search(r":=\s*by\s+simp\s*;?$", block_norm)
         proof_tail = block_norm.rsplit(":=", 1)[1].strip() if ":=" in block_norm else ""
-        if LEAN_WORD_SORRY.search(block) or LEAN_WORD_ADMIT.search(block) or LEAN_WORD_NATIVE_DECIDE.search(block):
+        if (
+            LEAN_WORD_SORRY.search(block)
+            or LEAN_WORD_ADMIT.search(block)
+            or LEAN_WORD_NATIVE_DECIDE.search(block)
+            or LEAN_UNSAFE_RE.search(block)
+        ):
             kind = "incomplete"
         elif m_trivial:
             tok = m_trivial.group(1)
@@ -477,33 +711,37 @@ def analyze_lean_file(path, text):
         "admits": admits,
         "native_decides": native_decides,
         "custom_axioms": custom_axioms,
+        "implemented_bys": implemented_bys,
+        "unsafes": unsafes,
+        "partials": partials,
         "print_axioms": print_axioms,
         "theorems": theorems,
     }
 
 
 def _find_rust_test_lines(stripped_lines):
-    """Identify line numbers inside `#[cfg(test)] mod ... { ... }` blocks."""
+    """Identify line numbers inside `#[cfg(test)]` / `#[test]` items (single-line or multi-line)."""
     test_lines = set()
     i = 0
     n = len(stripped_lines)
     while i < n:
-        if RUST_CFG_TEST_RE.search(stripped_lines[i]):
+        m = RUST_CFG_TEST_RE.search(stripped_lines[i])
+        if m:
             test_lines.add(i + 1)
-            j = i + 1
+            j = i
             depth = 0
             started = False
             while j < n:
-                line = stripped_lines[j]
-                opens = line.count("{")
-                closes = line.count("}")
+                seg = stripped_lines[j][m.end():] if j == i else stripped_lines[j]
+                opens = seg.count("{")
+                closes = seg.count("}")
                 if opens > 0:
                     started = True
                 depth += opens - closes
                 test_lines.add(j + 1)
                 if started and depth <= 0:
                     break
-                if not started and ";" in line and not line.lstrip().startswith("#["):
+                if not started and ";" in seg and not seg.lstrip().startswith("#["):
                     break
                 j += 1
             i = j + 1
@@ -543,9 +781,11 @@ def collect_rust_cfg_test_files(files):
 def analyze_rust_file(path, text, cfg_test_files=None):
     stripped = strip_rust_comments_and_strings(text)
     lines = stripped.splitlines()
+    in_src = bool(RUST_SRC_DIR_RE.search(path))
     is_test_path = (
-        bool(TEST_LIKE_PATH_RE.search(path))
+        bool(RUST_TEST_DIR_RE.search(path))
         or (cfg_test_files is not None and path in cfg_test_files)
+        or (not in_src and bool(TEST_LIKE_PATH_RE.search(path)))
     )
     test_lines = _find_rust_test_lines(lines)
     ignores = []
@@ -725,6 +965,9 @@ def scan_snapshot(files, symlinks, submodules):
             "admits": [],
             "native_decides": [],
             "custom_axioms": [],
+            "implemented_bys": [],
+            "unsafes": [],
+            "partials": [],
             "print_axioms_count": 0,
             "print_axioms_files": [],
             "lean_executables": [],
@@ -761,15 +1004,15 @@ def scan_snapshot(files, symlinks, submodules):
         if ext in (".lean", ".rs", ".py", ".go", ".ts", ".js", ".c", ".cpp", ".sh"):
             lang_counts[ext] = lang_counts.get(ext, 0) + 1
 
-        if VECTOR_DIR_RE.search(path):
+        if VECTOR_DIR_RE.search(path) and not PENDING_NAME_RE.search(path):
             report["pillar1"]["vector_files_count"] += 1
             parts = path.split("/")
             for idx, part in enumerate(parts):
-                if part.lower() in ("cases", "vectors", "conformance", "golden", "hail-tests", "fixtures"):
+                if part.lower() in ("cases", "vectors", "conformance", "golden", "hail-tests", "hail-vectors", "fixtures"):
                     vector_dirs.add("/".join(parts[:idx + 1]))
                     break
 
-        if CONTRACT_TOML_RE.search(path):
+        if CONTRACT_TOML_RE.search(path) and not PIN_FILE_RE.search(path):
             report["pillar1"]["contract_files"].append(path)
             report["hashes"][path] = sha256_hex(data)
         elif PROSE_SPEC_RE.search(path):
@@ -856,6 +1099,9 @@ def scan_snapshot(files, symlinks, submodules):
             report["pillar2"]["admits"].extend(lf["admits"])
             report["pillar2"]["native_decides"].extend(lf["native_decides"])
             report["pillar2"]["custom_axioms"].extend(lf["custom_axioms"])
+            report["pillar2"]["implemented_bys"].extend(lf["implemented_bys"])
+            report["pillar2"]["unsafes"].extend(lf["unsafes"])
+            report["pillar2"]["partials"].extend(lf["partials"])
             if lf["print_axioms"]:
                 report["pillar2"]["print_axioms_count"] += len(lf["print_axioms"])
                 report["pillar2"]["print_axioms_files"].append(path)
@@ -903,6 +1149,482 @@ def scan_snapshot(files, symlinks, submodules):
     report["languages"] = dict(sorted(lang_counts.items()))
     report["pillar1"]["vector_dirs"] = sorted(vector_dirs)
     return report
+
+
+# ---------------------------------------------------------------------------
+# Multi-repo companion loading and cross-repo verification checks
+# ---------------------------------------------------------------------------
+
+def parse_companion_arg(spec):
+    role, sep, raw_target = spec.partition("=")
+    role = role.strip()
+    raw_target = raw_target.strip()
+    if not sep or not role or not raw_target:
+        raise ValueError("companion must be ROLE=PATH (got: " + spec + ")")
+    if role not in COMPANION_ROLES:
+        raise ValueError(
+            "unknown companion role '" + role + "' (expected one of: " + ", ".join(COMPANION_ROLES) + ")"
+        )
+    rev = None
+    path_str = raw_target
+    if not Path(raw_target).exists() and "@" in raw_target:
+        candidate_path, _, candidate_rev = raw_target.rpartition("@")
+        if candidate_path and candidate_rev:
+            path_str = candidate_path
+            rev = candidate_rev
+    return role, path_str, rev
+
+
+def load_companion(spec):
+    role, path_str, explicit_rev = parse_companion_arg(spec)
+    target_path = Path(path_str)
+    if not target_path.exists() or not target_path.is_dir():
+        raise ValueError("companion path is not an existing directory: " + path_str)
+    resolved = target_path.resolve()
+
+    git_root = None
+    try:
+        top = git(resolved, "rev-parse", "--show-toplevel").decode("utf-8", errors="surrogateescape").strip()
+        if top:
+            git_root = Path(top).resolve()
+    except ValueError:
+        git_root = None
+
+    use_git = False
+    if explicit_rev is not None:
+        if git_root is None:
+            raise ValueError("companion revision '@" + explicit_rev + "' requires a git repository: " + path_str)
+        use_git = True
+    elif git_root is not None and git_root == resolved:
+        use_git = True
+
+    if use_git:
+        commit = revision(git_root, explicit_rev or "HEAD")
+        files, symlinks, submodules = load_git_snapshot(git_root, commit)
+        dirty = bool(git(git_root, "status", "--porcelain", "--untracked-files=all").strip())
+        target_label = "git:" + commit
+        kind = "git"
+    else:
+        commit = None
+        files, symlinks, submodules = load_dir_snapshot(resolved)
+        dirty = False
+        target_label = "path:" + resolved.name
+        kind = "path"
+
+    comp_report = scan_snapshot(files, symlinks, submodules)
+    return {
+        "role": role,
+        "kind": kind,
+        "target": target_label,
+        "commit": commit,
+        "resolved_path": str(resolved),
+        "dirty": dirty,
+        "files": files,
+        "report": comp_report,
+    }
+
+
+def _collect_cheats(comp_key, comp_report):
+    cheats = []
+    p1 = comp_report["pillar1"]
+    p2 = comp_report["pillar2"]
+    p3 = comp_report["pillar3"]
+    for item in p1["unpinned_workflows"]:
+        cheats.append({"companion": comp_key, "kind": "unpinned_action", "where": item})
+    for tc in p2["toolchains"]:
+        if not tc["pinned"]:
+            cheats.append({"companion": comp_key, "kind": "floating_toolchain", "where": tc["path"] + " = " + tc["value"]})
+    for hit in p2["sorries"]:
+        cheats.append({"companion": comp_key, "kind": "lean_sorry", "where": hit})
+    for hit in p2["admits"]:
+        cheats.append({"companion": comp_key, "kind": "lean_admit", "where": hit})
+    for hit in p2["native_decides"]:
+        cheats.append({"companion": comp_key, "kind": "lean_native_decide", "where": hit})
+    for ax in p2["custom_axioms"]:
+        cheats.append({"companion": comp_key, "kind": "lean_custom_axiom", "where": ax["where"] + " " + ax["name"]})
+    for rf in p2["rfl_only_files"]:
+        cheats.append({"companion": comp_key, "kind": "lean_rfl_only_file", "where": rf["path"]})
+    for hit in p2["implemented_bys"]:
+        cheats.append({"companion": comp_key, "kind": "lean_implemented_by", "where": hit})
+    for hit in p2["unsafes"]:
+        cheats.append({"companion": comp_key, "kind": "lean_unsafe", "where": hit})
+    for pf in p3["pending_files"]:
+        cheats.append({"companion": comp_key, "kind": "pending_file", "where": pf["path"] + " (" + str(pf["count"]) + ")"})
+    for hit in p3["rust_ignores"]:
+        cheats.append({"companion": comp_key, "kind": "rust_ignore", "where": hit})
+    for hit in p3["python_skips"]:
+        cheats.append({"companion": comp_key, "kind": "python_skip", "where": hit})
+    return cheats
+
+
+def _find_symbols_in_files(files, symbols, only_paths=None):
+    """Find first exact-identifier match (path:lineno) for each symbol across selected text files."""
+    if not symbols:
+        return {}
+    ordered = sorted(symbols, key=lambda s: (-len(s), s))
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_-])(?:" + "|".join(re.escape(s) for s in ordered) + r")(?![A-Za-z0-9_-])"
+    )
+    remaining = set(symbols)
+    found = {}
+    for path in sorted(files):
+        if not remaining:
+            break
+        if only_paths is not None and not only_paths(path):
+            continue
+        text = decode_utf8(files[path])
+        if text is None:
+            continue
+        searchable = strip_comments_keep_strings(path, text)
+        for lineno, line in enumerate(searchable.splitlines(), 1):
+            if not remaining:
+                break
+            for match in pattern.finditer(line):
+                sym = match.group(0)
+                if sym in remaining:
+                    found[sym] = path + ":" + str(lineno)
+                    remaining.remove(sym)
+    return found
+
+
+TOML_CONTRACT_SECTION_RE = re.compile(
+    r'^\s*\[(code|codes|rule|rules|define)\.(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z0-9_-]+))\]\s*(?:#.*)?$'
+)
+
+
+def _extract_contract_symbols_regex(text):
+    codes, rules, defines = set(), set(), set()
+    in_triple = None
+    for line in text.splitlines():
+        if in_triple is not None:
+            idx = line.find(in_triple)
+            if idx != -1:
+                in_triple = None
+            continue
+        # Track start of multiline triple-quoted TOML strings
+        stripped_comment = line.split("#", 1)[0]
+        for delim in ('"""', "'''"):
+            if stripped_comment.count(delim) % 2 == 1:
+                in_triple = delim
+                break
+        m = TOML_CONTRACT_SECTION_RE.match(line)
+        if not m:
+            continue
+        section = m.group(1)
+        ident = m.group(2) or m.group(3) or m.group(4)
+        if section in ("code", "codes"):
+            codes.add(ident)
+        elif section in ("rule", "rules"):
+            rules.add(ident)
+        elif section == "define":
+            defines.add(ident)
+    return codes, rules, defines
+
+
+def _extract_contract_symbols(comp_key, comp):
+    sources = []
+    codes = set()
+    rules = set()
+    defines = set()
+    parse_errors = []
+    for path in comp["report"]["pillar1"]["contract_files"]:
+        if not path.endswith(".toml"):
+            continue
+        text = decode_utf8(comp["files"][path])
+        if text is None:
+            parse_errors.append(comp_key + ":" + path)
+            continue
+        if tomllib is not None:
+            try:
+                doc = tomllib.loads(text)
+            except Exception:
+                parse_errors.append(comp_key + ":" + path)
+                continue
+            sources.append(comp_key + ":" + path)
+            for tbl_name in ("code", "codes"):
+                tbl = doc.get(tbl_name)
+                if isinstance(tbl, dict):
+                    codes.update(str(k) for k in tbl)
+            for tbl_name in ("rule", "rules"):
+                tbl = doc.get(tbl_name)
+                if isinstance(tbl, dict):
+                    rules.update(str(k) for k in tbl)
+            tbl = doc.get("define")
+            if isinstance(tbl, dict):
+                defines.update(str(k) for k in tbl)
+        else:
+            sources.append(comp_key + ":" + path)
+            c_set, r_set, d_set = _extract_contract_symbols_regex(text)
+            codes |= c_set
+            rules |= r_set
+            defines |= d_set
+    return sources, codes, rules, defines, parse_errors
+
+
+def _find_suite_refs(files, raw_suites, only_paths=None):
+    """Find realistic vector-suite wiring references (filename match or path-like ref in test/CI files)."""
+    hits = {}
+    selected = [p for p in sorted(files) if only_paths is None or only_paths(p)]
+    for key, suite, base_tok, _ in raw_suites:
+        if len(base_tok) < 3 or base_tok == ".":
+            continue
+        name_re = re.compile(r"(?:^|[/_.-])" + re.escape(base_tok) + r"(?:[/_.-]|$)", re.IGNORECASE)
+        path_ref_re = re.compile(
+            r"""(?:['"]""" + re.escape(suite) + r"""[/\\'"\s]|[/\\]""" + re.escape(base_tok)
+            + r"""[/\\'"\s]|['"]""" + re.escape(base_tok) + r"""[/\\])""",
+            re.IGNORECASE,
+        )
+        matched = None
+        for path in selected:
+            stem = Path(path).name
+            if name_re.search(stem):
+                matched = path + ":1"
+                break
+        if matched is None:
+            for path in selected:
+                text = decode_utf8(files[path])
+                if text is None:
+                    continue
+                for lineno, line in enumerate(text.splitlines(), 1):
+                    if path_ref_re.search(line):
+                        matched = path + ":" + str(lineno)
+                        break
+                if matched is not None:
+                    break
+        if matched is not None:
+            hits[(key, suite)] = matched
+    return hits
+def _discover_vector_suites(comp):
+    """Group golden cases by suite path inside a vector companion."""
+    suite_cases = {}
+    for path in sorted(comp["files"]):
+        m = CASE_FILE_RE.search(path)
+        if not m:
+            continue
+        parts = path.split("/")
+        if len(parts) >= 3:
+            suite = "/".join(parts[:-2])
+            case_name = parts[-2]
+        elif len(parts) == 2:
+            suite = "."
+            case_name = parts[0]
+        else:
+            continue
+        suite_cases.setdefault(suite, set()).add(case_name)
+    if suite_cases:
+        return {suite: len(cases) for suite, cases in sorted(suite_cases.items())}
+
+    # Fallback for flat vector repositories without expect.toml/case.toml pairs
+    flat = {}
+    for path in sorted(comp["files"]):
+        ext = Path(path).suffix.lower()
+        if ext in (".md", ".py", ".sh", ".rs") or "/" not in path:
+            continue
+        top = path.split("/", 1)[0]
+        if top.startswith(".") or top in ("tools", "scripts", "docs"):
+            continue
+        flat[top] = flat.get(top, 0) + 1
+    return dict(sorted(flat.items()))
+
+
+def analyze_cross_repo(primary_files, primary_report, companions):
+    """Compute generic, read-only cross-repo verification checks."""
+    # 1. Pin / hash alignment
+    primary_digests = {sha256_hex(data): path for path, data in primary_files.items()}
+    companion_digests = {}
+    for key, comp in companions.items():
+        if comp["commit"]:
+            companion_digests.setdefault(comp["commit"], []).append(key + ":HEAD")
+        for path, digest in comp["report"]["hashes"].items():
+            companion_digests.setdefault(digest, []).append(key + ":" + path)
+        for path, data in comp["files"].items():
+            if CONTRACT_TOML_RE.search(path) or PIN_FILE_RE.search(path):
+                companion_digests.setdefault(sha256_hex(data), []).append(key + ":" + path)
+
+    pin_matched = []
+    pin_internal = []
+    pin_unmatched = []
+    for pin_path in primary_report["pillar1"]["pin_files"]:
+        text = decode_utf8(primary_files[pin_path])
+        if text is None:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            for m in HEX_PIN_RE.finditer(stripped):
+                digest = m.group(1)
+                where = pin_path + ":" + str(lineno)
+                if digest in companion_digests:
+                    pin_matched.append({
+                        "where": where,
+                        "digest": digest,
+                        "matches": sorted(set(companion_digests[digest])),
+                    })
+                elif digest in primary_digests:
+                    pin_internal.append({
+                        "where": where,
+                        "digest": digest,
+                        "path": primary_digests[digest],
+                    })
+                else:
+                    pin_unmatched.append({"where": where, "digest": digest})
+
+    # 2. Contract symbol coverage
+    spec_comps = [(k, c) for k, c in companions.items() if c["role"] == "spec"]
+    if not spec_comps:
+        spec_comps = [(k, c) for k, c in companions.items() if c["report"]["pillar1"]["contract_files"]]
+
+    spec_sources = []
+    all_codes, all_rules, all_defines = set(), set(), set()
+    spec_parse_errors = []
+    unextractable_contracts = []
+    for key, comp in spec_comps:
+        srcs, codes, rules, defines, errs = _extract_contract_symbols(key, comp)
+        spec_sources.extend(srcs)
+        all_codes |= codes
+        all_rules |= rules
+        all_defines |= defines
+        spec_parse_errors.extend(errs)
+        if not codes and not rules and not defines:
+            for path in sorted(comp["files"]):
+                ext = Path(path).suffix.lower()
+                if ext in (".json", ".yaml", ".yml", ".proto", ".cddl", ".toml") and (
+                    CONTRACT_TOML_RE.search(path) or re.search(r"(?:^|/)(?:spec|specs|schema|schemas|openapi|proto)/", path, re.IGNORECASE)
+                ):
+                    unextractable_contracts.append(key + ":" + path)
+
+    def _is_code_file(path):
+        return Path(path).suffix.lower() in CODE_SEARCH_EXTS
+
+    code_hits = _find_symbols_in_files(primary_files, all_codes, only_paths=_is_code_file)
+    codes_missing = sorted(all_codes - set(code_hits))
+
+    # 3. Vector suite inventory and wiring signal
+    vec_comps = [(k, c) for k, c in companions.items() if c["role"] == "vectors"]
+    if not vec_comps:
+        vec_comps = [
+            (k, c) for k, c in companions.items()
+            if c["report"]["pillar1"]["vector_files_count"] > 0
+        ]
+
+    def _is_test_or_ci(path):
+        name = Path(path).name.lower()
+        return (
+            bool(WORKFLOW_RE.match(path))
+            or bool(TEST_LIKE_PATH_RE.search(path))
+            or bool(VECTOR_DIR_RE.search(path))
+            or path.startswith("editions/")
+            or name.startswith(("check_", "verify_", "test_"))
+        )
+
+    suites_out = []
+    total_cases = 0
+    raw_suites = []
+    for key, comp in vec_comps:
+        discovered = _discover_vector_suites(comp)
+        for suite, count in discovered.items():
+            total_cases += count
+            base_tok = suite.rsplit("/", 1)[-1]
+            raw_suites.append((key, suite, base_tok, count))
+
+    suite_hits = _find_suite_refs(primary_files, raw_suites, only_paths=_is_test_or_ci)
+    for key, suite, _, count in raw_suites:
+        hit = suite_hits.get((key, suite))
+        suites_out.append({
+            "source": key,
+            "suite": suite,
+            "cases": count,
+            "referenced_in_primary": hit is not None,
+            "sample_ref": hit,
+        })
+
+    # 4. Formal proof & oracle linkage
+    proof_comps = [
+        (k, c) for k, c in companions.items()
+        if c["role"] == "proofs" or c["report"]["pillar2"]["lean_files"] > 0
+    ]
+    proof_summary = None
+    if proof_comps:
+        proof_files_combined = {}
+        lean_files = 0
+        structural = 0
+        definitional = 0
+        finite_decide = 0
+        incomplete = 0
+        print_axioms = 0
+        executables = []
+        toolchains = []
+        for key, comp in proof_comps:
+            p2 = comp["report"]["pillar2"]
+            lean_files += p2["lean_files"]
+            structural += p2["theorems_structural"]
+            definitional += p2["theorems_definitional"]
+            finite_decide += p2["theorems_finite_decide"]
+            incomplete += p2["theorems_incomplete"]
+            print_axioms += p2["print_axioms_count"]
+            executables.extend(key + ":" + exe for exe in p2["lean_executables"])
+            for tc in p2["toolchains"]:
+                toolchains.append({
+                    "companion": key,
+                    "path": tc["path"],
+                    "value": tc["value"],
+                    "pinned": tc["pinned"],
+                })
+            for p, d in comp["files"].items():
+                proof_files_combined[key + ":" + p] = d
+        oracle_suite_hits = {}
+        if executables and raw_suites:
+            found_oracle = _find_suite_refs(
+                proof_files_combined,
+                raw_suites,
+                only_paths=lambda p: Path(p.split(":", 1)[-1]).suffix.lower() in (".lean", ".py", ".sh", ".toml"),
+            )
+            for (_, suite), where in found_oracle.items():
+                oracle_suite_hits[suite] = where
+        proof_summary = {
+            "sources": [k for k, _ in proof_comps],
+            "lean_files": lean_files,
+            "toolchains": toolchains,
+            "theorems_structural": structural,
+            "theorems_definitional": definitional,
+            "theorems_finite_decide": finite_decide,
+            "theorems_incomplete": incomplete,
+            "print_axioms_count": print_axioms,
+            "lean_executables": executables,
+            "vector_suite_refs": dict(sorted(oracle_suite_hits.items())),
+        }
+
+    # 5. Companion cheats rollup
+    companion_cheats = []
+    for key, comp in companions.items():
+        companion_cheats.extend(_collect_cheats(key, comp["report"]))
+
+    return {
+        "pin_checks": {
+            "matched": pin_matched,
+            "internal_matched": pin_internal,
+            "unmatched": pin_unmatched,
+        },
+        "spec_coverage": {
+            "sources": spec_sources,
+            "parse_errors": spec_parse_errors,
+            "unextractable_contracts": unextractable_contracts,
+            "codes_total": len(all_codes),
+            "codes_referenced": len(code_hits),
+            "codes_referenced_samples": dict(sorted(code_hits.items())),
+            "codes_missing": codes_missing,
+            "rules_total": len(all_rules),
+            "defines_total": len(all_defines),
+        } if spec_comps else None,
+        "vector_coverage": {
+            "sources": [k for k, _ in vec_comps],
+            "total_cases": total_cases,
+            "suites": suites_out,
+        } if vec_comps else None,
+        "proof_coverage": proof_summary,
+        "companion_cheats": companion_cheats,
+    }
 
 
 def format_text(target_label, report):
@@ -965,6 +1687,13 @@ def format_text(target_label, report):
         lines.append("    CHEAT lean_rfl_only_file " + rf["path"]
                      + " (definitional=" + str(rf["definitional"])
                      + " finite_decide=" + str(rf["finite_decide"]) + ")")
+    for hit in p2["implemented_bys"]:
+        lines.append("    CHEAT lean_implemented_by " + hit)
+    for hit in p2["unsafes"]:
+        lines.append("    CHEAT lean_unsafe " + hit)
+    if p2["partials"]:
+        lines.append("  lean_partial_defs: " + str(len(p2["partials"]))
+                     + " (" + ", ".join(p2["partials"][:10]) + ")")
 
     p3 = report["pillar3"]
     lines.append("\n[pillar 3: parity & core purity]")
@@ -1004,6 +1733,82 @@ def format_text(target_label, report):
     lines.append("  boundary_test_files: " + str(len(p4["boundary_test_files"]))
                  + (" (" + ", ".join(p4["boundary_test_files"][:10]) + ")" if p4["boundary_test_files"] else ""))
 
+    if "companions" in report:
+        lines.append("\n[companions]")
+        for key, comp in report["companions"].items():
+            dirty_note = " DIRTY_WORKING_TREE" if comp["dirty"] else ""
+            lines.append(
+                "  " + key + " role=" + comp["role"] + " target=" + comp["target"]
+                + " files=" + str(comp["report"]["file_count"]) + dirty_note
+            )
+            if comp["report"]["symlinks"]:
+                lines.append("    symlinks_unfollowed: " + ", ".join(comp["report"]["symlinks"]))
+            if comp["report"]["submodules"]:
+                lines.append("    submodules_untraversed: " + ", ".join(comp["report"]["submodules"]))
+
+    if "cross_repo" in report:
+        cr = report["cross_repo"]
+        lines.append("\n[cross-repo]")
+        pc = cr["pin_checks"]
+        lines.append(
+            "  pin_checks: matched=" + str(len(pc["matched"]))
+            + " internal=" + str(len(pc["internal_matched"]))
+            + " unmatched=" + str(len(pc["unmatched"]))
+        )
+        for item in pc["matched"][:10]:
+            lines.append("    pin_match " + item["where"] + " -> " + ", ".join(item["matches"]))
+        for item in pc["unmatched"][:10]:
+            lines.append("    UNMATCHED_PIN " + item["where"] + " " + item["digest"])
+
+        sc = cr["spec_coverage"]
+        if sc is not None:
+            lines.append(
+                "  spec_coverage: codes=" + str(sc["codes_referenced"]) + "/" + str(sc["codes_total"])
+                + " rules=" + str(sc["rules_total"])
+                + " defines=" + str(sc["defines_total"])
+                + " sources=" + str(len(sc["sources"]))
+            )
+            if sc["codes_missing"]:
+                sample = ", ".join(sc["codes_missing"][:15])
+                extra = " (+" + str(len(sc["codes_missing"]) - 15) + " more)" if len(sc["codes_missing"]) > 15 else ""
+                lines.append("    codes_missing: " + sample + extra)
+            if sc["parse_errors"]:
+                lines.append("    spec_parse_errors: " + ", ".join(sc["parse_errors"]))
+            if sc["codes_total"] == 0 and sc.get("unextractable_contracts"):
+                lines.append(
+                    "    NOTE unextractable_contract_format: "
+                    + ", ".join(sc["unextractable_contracts"][:10])
+                    + " (audit code coverage manually)"
+                )
+
+        vc = cr["vector_coverage"]
+        if vc is not None:
+            wired = sum(1 for s in vc["suites"] if s["referenced_in_primary"])
+            lines.append(
+                "  vector_coverage: total_cases=" + str(vc["total_cases"])
+                + " suites_referenced=" + str(wired) + "/" + str(len(vc["suites"]))
+            )
+            for s in vc["suites"]:
+                tag = "ref=" + s["sample_ref"] if s["referenced_in_primary"] else "UNREFERENCED"
+                lines.append("    suite " + s["source"] + ":" + s["suite"] + " cases=" + str(s["cases"]) + " " + tag)
+
+        prc = cr["proof_coverage"]
+        if prc is not None:
+            lines.append(
+                "  proof_coverage: lean_files=" + str(prc["lean_files"])
+                + " structural=" + str(prc["theorems_structural"])
+                + " definitional_rfl=" + str(prc["theorems_definitional"])
+                + " finite_decide=" + str(prc["theorems_finite_decide"])
+                + " print_axioms=" + str(prc["print_axioms_count"])
+                + " executables=" + str(len(prc["lean_executables"]))
+            )
+            if prc["vector_suite_refs"]:
+                lines.append("    oracle_vector_refs: " + ", ".join(sorted(prc["vector_suite_refs"])))
+
+        if cr["companion_cheats"]:
+            for ch in cr["companion_cheats"]:
+                lines.append("    CHEAT companion:" + ch["companion"] + " " + ch["kind"] + " " + ch["where"])
+
     lines.append("\n[hashes]")
     for path, digest in sorted(report["hashes"].items()):
         lines.append("  " + digest + "  " + path)
@@ -1026,6 +1831,18 @@ def main(argv=None):
         help="scan a directory on disk instead of a git revision (never follows symlinks)",
     )
     parser.add_argument(
+        "--with",
+        dest="companions",
+        action="append",
+        default=[],
+        metavar="ROLE=TARGET",
+        help=(
+            "attach a read-only local companion repository or folder "
+            "(ROLE in spec,vectors,proofs,reference,impl,companion; "
+            "TARGET is PATH or PATH@REV for a git repo); repeatable"
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="emit machine-readable JSON",
@@ -1041,6 +1858,31 @@ def main(argv=None):
             files, symlinks, submodules = load_git_snapshot(root, rev)
             target_label = "git:" + rev
         report = scan_snapshot(files, symlinks, submodules)
+        if args.companions:
+            loaded = {}
+            seen_targets = set()
+            role_counts = {}
+            for raw_comp in args.companions:
+                comp = load_companion(raw_comp)
+                dedup_key = (comp["role"], comp["resolved_path"], comp["commit"])
+                if dedup_key in seen_targets:
+                    raise ValueError("duplicate companion target: " + raw_comp)
+                seen_targets.add(dedup_key)
+                count = role_counts.get(comp["role"], 0) + 1
+                role_counts[comp["role"]] = count
+                key = comp["role"] if count == 1 else comp["role"] + "#" + str(count)
+                loaded[key] = comp
+            report["companions"] = {
+                key: {
+                    "role": comp["role"],
+                    "kind": comp["kind"],
+                    "target": comp["target"],
+                    "dirty": comp["dirty"],
+                    "report": comp["report"],
+                }
+                for key, comp in loaded.items()
+            }
+            report["cross_repo"] = analyze_cross_repo(files, report, loaded)
         if args.json:
             print(json.dumps(report, indent=2, sort_keys=True))
         else:
