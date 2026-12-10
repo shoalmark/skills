@@ -35,7 +35,11 @@ Talk with the person in their language.
    host adds it; you do not. Tell the person the channel's name, its host, every owner and their bots, and the
    `signing` line. Where signing is `off`, say this plainly: "A hail in this channel is taken as its committer's, by
    the forge's access alone. It is a working record, not proof of who said what."
-5. Run `git config hail.owner <owner name>` in the clone.
+5. Run `git config hail.owner <owner name>` in the clone. Where the channel holds a `forge.toml`, show the person the
+   GitHub accounts it lists for each owner and ask them to confirm each with that owner outside the channel. Then run
+   `git config hail.host <the host's owner name>` and, for each confirmed account,
+   `git config --add hail.account "<owner> <GitHub login>"`: [use-channel](../use-channel/SKILL.md)'s audit trusts
+   these, never the channel's own file.
 6. **Read what is there:** with [use-channel](../use-channel/SKILL.md), list what is owed. Show the person each hail
    addressed to their bots.
 7. **A first hail:** answer one hail addressed to the person's bots, or, where there is none, send an INFORMATION to

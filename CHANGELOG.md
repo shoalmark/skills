@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### hail
+
+- The channel check reads `hail.toml` and a new, optional `forge.toml` with Python's TOML parser. Where `forge.toml`
+  lists each owner's GitHub accounts, it reports a hail pushed by another account and a channel file changed by
+  someone other than the host. It also reports a forced push, a rewritten history, a commit before the push that is
+  no ancestor of it, and a previous push that asked GitHub to skip its check. Addresses compare as exact strings, and
+  a hail must lie in its owner's folder itself. A channel without `forge.toml` keeps working, with a notice.
+- use-channel: `audit.sh` checks GitHub's own push log against accounts kept in the clone's git config, which no push
+  can change. `catch-up.sh` pulls, lists what is owed and new without remembering it, checks the hail program's
+  version and runs the audit; with `--claude-hook` it prints a Claude Code SessionStart hook's JSON.
+- open-channel writes `forge.toml`; join-channel asks the person to confirm the accounts outside the channel.
+- `test_channel_check.py` (39 cases of the template's script, as GitHub reads it) and `test_catch_up.py` (20 cases
+  with stand-ins for gh and hail) run on ubuntu and macOS.
+
 ## 1.1.0 — 2026-11-28
 
 ### hail 0.1.0

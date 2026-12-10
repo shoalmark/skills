@@ -199,6 +199,12 @@ jobs:
         run: python -u test_prune_drift.py
       - name: test_hail_cases.py
         run: python -u test_hail_cases.py
+      - name: test_channel_check.py
+        if: matrix.system != 'windows'
+        run: python -u test_channel_check.py
+      - name: test_catch_up.py
+        if: matrix.system != 'windows'
+        run: python -u test_catch_up.py
 """
 DEPENDABOT_YML = """version: 2
 updates:
