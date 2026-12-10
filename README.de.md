@@ -39,16 +39,17 @@ Das aktuelle Release ist `v1.2.0`.
 
 ## Die Vorschau von hail
 
-Das Plugin hail ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen dieser Skills erprobt. Die hier
-veröffentlichte Fassung wurde danach geändert. In der CI führen fünfzehn Fälle auf Linux, macOS und Windows ihr
-Sendeskript und ihren Pre-Push-Hook aus, und sechsundsechzig Fälle prüfen den Kanal-Check-Workflow, das
-Push-Log-Audit und den Session-Start-Catch-up auf Linux und macOS. Nicht erprobt sind die Skills auf einem aus der
-früheren Vorschau umgestellten Kanal.
+Das `hail`-Skills-Plugin (`hail-skills 0.2.0`) ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen
+dieser Skills erprobt. Die hier veröffentlichte Fassung wurde danach geändert. In der CI führen zweiundzwanzig Fälle
+auf Linux, macOS und Windows ihr Sendeskript und ihren Pre-Push-Hook aus, und dreiundsiebzig Fälle prüfen den
+Kanal-Check-Workflow, das Push-Log-Audit, die Skripte für Offenes/Neues/Adressen und den Session-Start-Catch-up auf
+Linux und macOS. Nicht erprobt sind die Skills auf einem aus der früheren Vorschau umgestellten Kanal.
 
 ## Installieren und festschreiben
 
-Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; `hail` steht bei
-`0.2.0`. Das Marketplace-Release ist `v1.2.0` und enthält beide Plugins. Diese Versionen sind von der Version des
+Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; das `hail`-Skills-Plugin
+(`hail-skills`) steht bei `0.2.0` (getrennt von der Version der `hail`-CLI). Das Marketplace-Release ist `v1.2.0` und
+enthält beide Plugins. Diese Versionen sind von der Version des
 Programms shoalmark getrennt; die Skills-Seite von shoalmark nennt den Marketplace-Tag, den jedes Release von
 shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
 ([Eine neue Version veröffentlichen](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).

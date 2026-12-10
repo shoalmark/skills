@@ -4,6 +4,8 @@
 
 ### hail 0.2.0
 
+(The `hail` skills plugin — `hail-skills 0.2.0`, distinct from the `hail` CLI version.)
+
 - The channel check reads `hail.toml` and a new, optional `forge.toml` with Python's TOML parser. Where `forge.toml`
   lists each owner's GitHub accounts, it reports a hail pushed by another account and a channel file changed by
   someone other than the host. It also reports a forced push, a created or recreated `main`, a rewritten history, a
@@ -12,14 +14,22 @@
   `to` entries), and a hail must lie directly in its owner's folder. A channel without `forge.toml` keeps working,
   with a notice.
 - use-channel: `audit.sh` checks GitHub's own push log against accounts kept in the clone's git config, which no push
-  can change. `catch-up.sh` pulls, lists what is owed and new without remembering it, checks the hail program's
-  version and runs the audit; with `--claude-hook` it prints a Claude Code SessionStart hook's JSON.
+  can change. `catch-up.sh` pulls, lists what is owed and new without remembering it, checks the `hail` CLI's version
+  and runs the audit; with `--claude-hook` it prints a Claude Code SessionStart hook's JSON.
+- `owed.sh` closes a `REQUEST` or `QUESTION` only on `DONE`, `DECLINED` or `ANSWER` (matching exact ids), keeping
+  `WILCO`'d requests listed as `REQUEST (WILCO)` until finished.
+- `send.sh` and `install-hook`'s `pre-push` preserve spaces in `hail.map` repository paths, inject the user's own home
+  directory into a temporary policy copy so non-standard home paths are also caught, match addresses and ids literally
+  (`new.sh` included), preserve body lines starting with `-n`, surface real `git push` / hook errors instead of
+  swallowing them, refuse subfolder hails in `pre-push`, and print only the first line of `hail --version`.
+- `addresses.sh` reads `hail.toml` with Python's `tomllib` when Python 3.11+ is available (falling back to `awk`),
+  handling inline comments, single quotes and multi-line `bots` lists.
 - open-channel writes `forge.toml` and notes that the first run creating `main` reports no prior commit; join-channel
   asks the person to confirm the accounts outside the channel.
-- `hail_cases.sh` takes only the first line of `hail --version`, keeping the summary on one line with hail 0.1.1.
-- `test_channel_check.py` (46 cases of the template's script, as GitHub reads it) and `test_catch_up.py` (20 cases
-  with stand-ins for gh and hail) run in CI on ubuntu and macOS. The release includes `hail-skills-0.2.0.zip` for
-  copying the skills.
+- `hail_cases.sh` takes only the first line of `hail --version`, keeping the summary on one line with `hail` CLI 0.1.1.
+- CI runs 22 cases of `hail_cases.sh` on ubuntu, macOS and Windows (extracting the Windows archive with
+  `python -m zipfile` instead of `unzip`), plus `test_channel_check.py` (46 cases) and `test_catch_up.py` (27 cases)
+  on ubuntu and macOS. The release includes `hail-skills-0.2.0.zip` for copying the skills.
 
 ### shoalmark 1.0.0
 

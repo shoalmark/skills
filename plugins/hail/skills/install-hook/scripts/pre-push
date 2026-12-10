@@ -13,8 +13,41 @@ root=$(git rev-parse --show-toplevel)
 hooks=$(cd "$(dirname "$0")" && pwd)
 hail=${HAIL_BIN:-$(git config --get hail.bin 2>/dev/null || command -v hail 2>/dev/null || true)}
 [ -n "$hail" ] && [ -x "$hail" ] || { say "refused: the hail program was not found; install it, or run: git config hail.bin <its full path>"; exit 1; }
-version=$("$hail" --version 2>/dev/null) || { say "refused: $hail is an earlier build; install hail 0.1.0 or later"; exit 1; }
+version=$("$hail" --version 2>/dev/null | head -1) || { say "refused: $hail is an earlier build; install hail 0.1.0 or later"; exit 1; }
+[ -n "$version" ] || { say "refused: $hail is an earlier build; install hail 0.1.0 or later"; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hail-pre-push.XXXXXX"); trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+policy=""
+if [ -f "$hooks/hail-policy.toml" ]; then
+  policy="$hooks/hail-policy.toml"
+  own=$(cd 2>/dev/null && pwd || true)
+  if [ -n "$own" ]; then
+    own_w=""
+    if command -v cygpath >/dev/null 2>&1; then
+      own_w=$(cygpath -w "$own" 2>/dev/null || true)
+      [ "$own_w" != "$own" ] || own_w=""
+    fi
+    HAIL_OWN="$own" HAIL_OWN_W="$own_w" awk '
+      function q(s,   i, c, out) {
+        out = ""
+        for (i = 1; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c == "\\") out = out "\\\\"
+          else if (c == "\"") out = out "\\\""
+          else out = out c
+        }
+        return "\"" out "\""
+      }
+      /^home = \[\]$/ {
+        line = q(ENVIRON["HAIL_OWN"])
+        if (ENVIRON["HAIL_OWN_W"] != "") line = line ", " q(ENVIRON["HAIL_OWN_W"])
+        print "home = [" line "]"
+        next
+      }
+      { print }
+    ' "$policy" > "$tmp/hail-policy.toml"
+    policy="$tmp/hail-policy.toml"
+  fi
+fi
 zero=0000000000000000000000000000000000000000
 empty=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 maps=$(git config --get-all hail.map 2>/dev/null || true)
@@ -26,15 +59,28 @@ while read -r lref lsha rref rsha; do
     parent=$(git rev-parse -q --verify "$c^1" 2>/dev/null || echo "$empty")
     for f in $(git diff --name-only --diff-filter=A "$parent" "$c" -- hails/); do
       case "$f" in hails/*/*.txt) ;; *) continue ;; esac
-      if ! git show "$c:hail.toml" 2>/dev/null | tr -d '\r' | grep -q '^edition *= *3 *$'; then skipped=$((skipped + 1)); continue; fi
+      case "${f#hails/}" in */*/*) say "refused: $f lies below its owner's folder; a hail lies directly in hails/<owner>/"; exit 1 ;; esac
+      if ! git show "$c:hail.toml" 2>/dev/null | tr -d '\r' | grep -Eq '^edition[[:blank:]]*=[[:blank:]]*3([[:blank:]]*(#.*)?)?$'; then skipped=$((skipped + 1)); continue; fi
       mkdir -p "$tmp/$c/$(dirname "$f")"
       git show "$c:hail.toml" > "$tmp/$c/hail.toml"
       git show "$c:$f" > "$tmp/$c/$f"
       for name in $(tr -d '\r' < "$tmp/$c/$f" | sed -n '/^sources: /,/^[^#]/{s/^#[0-9][0-9]* \([a-z][a-z0-9-]*\)[:@].*/\1/p;}' | sort -u); do
-        printf '%s\n' "$maps" | grep -q "^$name=" || { say "refused: $f names the repository $name, and this clone does not know where it is; run: git config --add hail.map $name=<its folder>"; exit 1; }
+        printf '%s\n' "$maps" | cut -d= -f1 | grep -Fqx -- "$name" || { say "refused: $f names the repository $name, and this clone does not know where it is; run: git config --add hail.map $name=<its folder>"; exit 1; }
       done
-      set --; for m in $maps; do set -- "$@" --repository "$m"; done
-      [ ! -f "$hooks/hail-policy.toml" ] || set -- --policy "$hooks/hail-policy.toml" "$@"
+      set --
+      if [ -n "$maps" ]; then
+        old_ifs=$IFS
+        IFS='
+'
+        set -f
+        for m in $maps; do
+          [ -n "$m" ] || continue
+          set -- "$@" --repository "$m"
+        done
+        set +f
+        IFS=$old_ifs
+      fi
+      [ -z "$policy" ] || set -- --policy "$policy" "$@"
       if out=$(cd "$tmp/$c" && "$hail" check --settings hail.toml "$@" -- "$f" 2>/dev/null) && [ "$out" = pass ]; then checked=$((checked + 1)); else
         say "refused: $f (commit $(echo "$c" | cut -c1-12)) does not pass:"
         printf '%s\n' "${out:-the program printed nothing}" | cut -f3- | sed 's/^/  /' >&2

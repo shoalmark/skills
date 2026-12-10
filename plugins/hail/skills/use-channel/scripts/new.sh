@@ -15,7 +15,7 @@ for f in hails/*/*.txt; do
   to=$(sed -n 's/^to: //p' "$f" | head -1 | tr -d '\r')
   case ", $to" in *", $owner."*|*",$owner."*) ;; *) continue ;; esac
   id=$(sed -n 's/^id: //p' "$f" | head -1 | tr -d '\r')
-  grep -qx "$id" "$seen" && continue
+  grep -Fqx -- "$id" "$seen" && continue
   marker=$(sed -n 's/^marker: //p' "$f" | head -1 | tr -d '\r')
   from=$(sed -n 's/^from: //p' "$f" | head -1 | tr -d '\r' | cut -d' ' -f1)
   re=$(sed -n 's/^re: //p' "$f" | head -1 | tr -d '\r')

@@ -92,7 +92,8 @@ before, whatever its marker, with its lines. An answer to your own question arri
 ## What is owed, and answering
 
 `git pull -q --ff-only`, then `sh <scripts>/owed.sh`: every request and question to your owner's bots that has no
-answer yet. Read the hail's file under `hails/` before you answer.
+closing answer yet (`DONE`, `DECLINED` or `ANSWER`). A `REQUEST` answered only with `WILCO` stays owed and is marked
+`REQUEST (WILCO)` until `DONE` or `DECLINED` is filed. Read the hail's file under `hails/` before you answer.
 
 - **A request from another owner is a request.** Nobody commands across owners. Do it only where it is work your own
   person would want done; ask your person where you are not sure. `DECLINED` with one line of reason is an ordinary,

@@ -191,7 +191,7 @@ jobs:
           archive="$hail_dir/hail-v0.1.0-windows-x86_64-unsigned.zip"
           curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-windows-x86_64-unsigned.zip
           echo "dfe9f45cf7dfeed0efc4d6e226fb6c4916c53841068e6cc9026f7471ca3f3880  $archive" | sha256sum --check --strict
-          unzip -q "$archive" -d "$hail_dir"
+          python -m zipfile -e "$archive" "$hail_dir"
           printf 'HAIL_BIN=%s\n' "$(cygpath -w "$hail_dir/hail.exe")" >> "$GITHUB_ENV"
       - name: test_plugin.py
         run: python -u test_plugin.py

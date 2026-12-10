@@ -35,15 +35,17 @@ The current release is `v1.2.0`.
 
 ## The hail preview
 
-The hail plugin is a preview. Three blind runs on macOS tried earlier copies of these skills. The copy published here
-changed after them. In CI, fifteen cases run its send script and its pre-push hook on Linux, macOS and Windows, and
-sixty-six cases run its channel-check workflow, push-log audit and session-start catch-up on Linux and macOS. The
-skills have not been tried on a channel moved from the earlier preview.
+The `hail` skills plugin (`hail-skills 0.2.0`) is a preview. Three blind runs on macOS tried earlier copies of these
+skills. The copy published here changed after them. In CI, twenty-two cases run its send script and its pre-push hook
+on Linux, macOS and Windows, and seventy-three cases run its channel-check workflow, push-log audit, owed/new/address
+scripts and session-start catch-up on Linux and macOS. The skills have not been tried on a channel moved from the
+earlier preview.
 
 ## Install and pin
 
-Each plugin has its own version in both manifests: `shoalmark` stays at `1.0.0`; `hail` is at `0.2.0`.
-The marketplace release is `v1.2.0` and serves both plugins. These versions are separate from the shoalmark
+Each plugin has its own version in both manifests: `shoalmark` stays at `1.0.0`; the `hail` skills plugin
+(`hail-skills`) is at `0.2.0` (separate from the `hail` CLI version). The marketplace release is `v1.2.0` and serves
+both plugins. These versions are separate from the shoalmark
 program's version; shoalmark's Skills page names the marketplace tag each shoalmark release pins. An install
 pinned to the release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).

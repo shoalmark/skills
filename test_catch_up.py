@@ -90,12 +90,12 @@ class Channel:
         (self.fixtures / "activity.json").write_text(json.dumps(self.pushes))
         (self.fixtures / "runs.json").write_text(json.dumps({"workflow_runs": self.runs}))
 
-    def hail(self, sender, to, marker="INFORMATION", ask=None):
+    def hail(self, sender, to, marker="INFORMATION", ask=None, re_id="none"):
         self.counter += 1
         ident = "{}.lead-20261210T{:04d}Z-case{:02d}".format(sender, 1000 + self.counter, self.counter % 100)
-        body = ("hail/1\nfrom: {}.lead cli\nto: {}\nid: {}\nre: none\nmarker: {}\n"
+        body = ("hail/1\nfrom: {}.lead cli\nto: {}\nid: {}\nre: {}\nmarker: {}\n"
                 "written-against: 2026-12-10T10:00:00+00:00\nsources: 0\nA fictional line.\n{}end hail/1\n"
-                .format(sender, to, ident, marker, "ask: {}\n".format(ask) if ask else ""))
+                .format(sender, to, ident, re_id, marker, "ask: {}\n".format(ask) if ask else ""))
         return "hails/{}/{}.txt".format(sender, ident), body
 
     def read_all(self, clone):
@@ -182,6 +182,8 @@ def cases(c, check):
     expect("catch-up: without trusted accounts there is no audit, and nothing asks for attention",
            c.run("catch-up.sh", c.ben), 0, "No push-log audit", "nothing needs attention")
     c.push(c.anna, *c.hail("anna", "ben.lead", "REQUEST", "Will you read it?"), "anna-gh")
+    req_path = sorted((c.anna / "hails/anna").glob("*.txt"))[-1]
+    req_id = req_path.stem
     hook = c.run("catch-up.sh", c.root, "--claude-hook", str(c.ben))
     try:
         message = json.loads(hook[1]).get("systemMessage", "")
@@ -195,6 +197,41 @@ def cases(c, check):
            0, "hail 0.0.9 is older than 0.1.0")
     expect("catch-up: outside a channel it says what to give it", c.run("catch-up.sh", c.root), 2,
            "give the clone of the channel")
+
+    # owed.sh lifecycle, new.sh exact id matching, and addresses.sh TOML parsing.
+    c.push(c.ben, *c.hail("ben", "anna.lead", "INFORMATION", re_id=req_id), "benb")
+    expect("owed: an INFORMATION reply does not close a REQUEST", c.run("owed.sh", c.ben), 0,
+           "REQUEST  " + req_id)
+    c.push(c.ben, *c.hail("ben", "anna.lead", "WILCO", re_id=req_id), "benb")
+    expect("owed: WILCO keeps a REQUEST owed and marks it REQUEST (WILCO)", c.run("owed.sh", c.ben), 0,
+           "REQUEST (WILCO)  " + req_id)
+    c.push(c.ben, *c.hail("ben", "anna.lead", "DONE", re_id=req_id), "benb")
+    expect("owed: DONE closes the WILCO'd REQUEST", c.run("owed.sh", c.ben), 0, "nothing owed")
+    q_path, q_body = c.hail("anna", "ben.lead", "QUESTION", "Ready?")
+    q_id = Path(q_path).stem
+    c.push(c.anna, q_path, q_body, "anna-gh")
+    c.git("pull", "-q", "--ff-only", "origin", "main", cwd=c.ben)
+    expect("owed: a QUESTION is owed until answered", c.run("owed.sh", c.ben), 0, "QUESTION  " + q_id)
+    c.push(c.ben, *c.hail("ben", "anna.lead", "ANSWER", re_id=q_id), "benb")
+    expect("owed: ANSWER closes a QUESTION", c.run("owed.sh", c.ben), 0, "nothing owed")
+    seen_file = Path(c.git("rev-parse", "--git-dir", cwd=c.ben)) / "hail-seen"
+    if not seen_file.is_absolute():
+        seen_file = c.ben / seen_file
+    seen_file.write_text("anna.lead-20261210T....Z-case..\n", encoding="utf-8")
+    p_lit, b_lit = c.hail("anna", "ben.lead")
+    c.push(c.anna, p_lit, b_lit, "anna-gh")
+    c.git("pull", "-q", "--ff-only", "origin", "main", cwd=c.ben)
+    expect("new: an id in hail-seen is matched literally, not as a regex", c.run("new.sh", c.ben, "--peek"), 0,
+           Path(p_lit).stem)
+    toml_with_comments = (
+        'hail = 1\nedition = 3\nname = "cases"\nhost = "anna"\nsigning = "off"\n\n'
+        "[owners.anna]  # host\nbots = [\n  'lead',  # main bot\n  \"helper\",\n]\n\n"
+        '[owners.ben]\nbots = ["lead"] # member\n'
+    )
+    c.push(c.anna, "hail.toml", toml_with_comments, "anna-gh")
+    c.git("pull", "-q", "--ff-only", "origin", "main", cwd=c.ben)
+    expect("addresses: reads comments, single quotes and multi-line bots lists", c.run("addresses.sh", c.ben), 0,
+           "anna.lead", "anna.helper", "ben.lead")
 
 
 if __name__ == "__main__":
