@@ -54,5 +54,5 @@ want "a new branch passes" "pass (1 hail(s) checked" "$(push HEAD:refs/heads/sid
 push >/dev/null; mk 35 8 INFORMATION 'sources: 0'; mk 36 9 REQUEST 'sources: 0'; out=$(push)
 case "$out" in *"has no ask"*) [ "$(onremote 'abc23[89]')" = 0 ] && ok "two hails in one push, the second wrong: the whole push refused" || bad "refused, yet one reached the remote" "$out" ;; *) bad "two hails in one push, the second wrong" "$out" ;; esac
 
-echo "$n cases, $fails failed, with $("$HAIL_BIN" --version)"
+echo "$n cases, $fails failed, with $("$HAIL_BIN" --version | head -1)"
 [ "$fails" = 0 ]
