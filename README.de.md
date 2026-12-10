@@ -5,7 +5,7 @@
 Sechs Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
 Codex verpackt: shoalmark für Drift im Repository, hail für gemeinsame Kanäle.
 
-Das aktuelle Release ist `v1.1.0`.
+Das aktuelle Release ist `v1.2.0`.
 
 ## Die Skills
 
@@ -41,13 +41,14 @@ Das aktuelle Release ist `v1.1.0`.
 
 Das Plugin hail ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen dieser Skills erprobt. Die hier
 veröffentlichte Fassung wurde danach geändert. In der CI führen fünfzehn Fälle auf Linux, macOS und Windows ihr
-Sendeskript und ihren Pre-Push-Hook aus. Nicht erprobt sind die Skills auf einer echten Forge, auf einem aus der
-früheren Vorschau umgestellten Kanal oder über mehrere Tage.
+Sendeskript und ihren Pre-Push-Hook aus, und sechsundsechzig Fälle prüfen den Kanal-Check-Workflow, das
+Push-Log-Audit und den Session-Start-Catch-up auf Linux und macOS. Nicht erprobt sind die Skills auf einem aus der
+früheren Vorschau umgestellten Kanal.
 
 ## Installieren und festschreiben
 
-Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; `hail` beginnt mit
-`0.1.0`. Das Marketplace-Release ist `v1.1.0` und enthält beide Plugins. Diese Versionen sind von der Version des
+Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; `hail` steht bei
+`0.2.0`. Das Marketplace-Release ist `v1.2.0` und enthält beide Plugins. Diese Versionen sind von der Version des
 Programms shoalmark getrennt; die Skills-Seite von shoalmark nennt den Marketplace-Tag, den jedes Release von
 shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
 ([Eine neue Version veröffentlichen](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
@@ -55,7 +56,7 @@ shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgesc
 **Claude Code:**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.1.0
+/plugin marketplace add shoalmark/skills@v1.2.0
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -63,7 +64,7 @@ shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgesc
 **Codex:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.1.0
+codex plugin marketplace add shoalmark/skills@v1.2.0
 ```
 
 Starte dann die ChatGPT-Desktop-App neu, öffne das Plugins Directory, wähle den Marketplace shoalmark und installiere
@@ -98,7 +99,7 @@ Kopiere beide Ordner, `plugins/shoalmark/skills/find-drift/` und `plugins/shoalm
 nebeneinander in einen Skills-Ordner: prune-drift verlinkt find-drift über einen relativen Pfad und führt sein
 eigenes `prose_only.py` aus.
 
-Für hail enthält die Release-Datei `hail-skills-0.1.0.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
+Für hail enthält die Release-Datei `hail-skills-0.2.0.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
 daraus nebeneinander in einen Skills-Ordner, mit ihren Skripten und übrigen Dateien. Sie brauchen das Programm hail
 wie oben beschrieben.
 

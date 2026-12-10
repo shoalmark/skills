@@ -43,7 +43,7 @@ printf '%s\n' "$body" | sed -n '/^Owed:/{n;p;}' | grep -qv '^  nothing owed$' &&
 printf '%s\n' "$body" | sed -n '/^New, not yet shown:/{n;p;}' | grep -qv '^  nothing new$' && need "new hails"
 head="Hail channel $(basename "$root"): ${attention:-nothing needs attention}."
 if [ "$hook" = yes ] && command -v python3 >/dev/null 2>&1; then
-  printf '%s\n%s\n' "$head" "$body" | python3 -c 'import json, sys
+  printf '%s\n%s\n' "$head" "$body" | python3 -I -c 'import json, sys
 text = sys.stdin.read()
 out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
 if sys.argv[1]:

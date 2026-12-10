@@ -167,8 +167,12 @@ def cases(c, script, check):
     start = c.commit(legacy, lambda: c.write("forge.toml", FORGE_TOML), "the host adds forge.toml")
     expect("the host adds the first forge.toml: read from that push, with a warning", legacy, start, "anna-gh", True,
            "::warning::")
-    expect("another owner adds the first forge.toml: reported", legacy, start, "benb", False,
+    expect("another owner adds a first forge.toml that lists the real host: reported", legacy, start, "benb", False,
            "forge.toml: changed by GitHub account benb, which forge.toml does not list for the host anna")
+    hijack = c.commit(legacy, lambda: c.write("forge.toml", FORGE_TOML.replace('["Anna-GH"]', '["benb"]')),
+                      "a non-host lists itself as host in the first forge.toml")
+    expect("limit: before forge.toml exists, a non-host adding one that lists itself as host passes with a warning",
+           legacy, hijack, "benb", True, "::warning::")
 
     own = c.commit(start, lambda: c.hail("anna"))
     expect("the host files a hail in its own folder", start, own, "anna-gh", True, "pushed by an account of its owner")
@@ -195,6 +199,9 @@ def cases(c, script, check):
 
     # History: what stood before the push must be the history the previous run checked.
     rewrite = c.commit(start, lambda: (steal(), c.hail("anna")))
+    deleted = c.commit(start, lambda: (c.repo / first).unlink())
+    expect("a forced push whose commit before is gone, deleting a filed hail: reported", "1" * 40, deleted, "anna-gh",
+           False, "is not in the history of main", forced="true")
     expect("a forced push whose commit before is gone, listing its pusher: reported", "1" * 40, rewrite, "benb",
            False, "is not in the history of main", forced="true")
     expect("a forced push whose commit before is still there: reported", start, own, "anna-gh", False,
@@ -244,6 +251,17 @@ def cases(c, script, check):
     # A hail's place and addresses, matched exactly.
     expect("a to line of .* is no address: reported", start,
            c.commit(start, lambda: c.hail("anna", to=".*")), "anna-gh", False, "to .* is not in hail.toml")
+    expect("a to line of a.* (unmatched glob, regex) is no address: reported", start,
+           c.commit(start, lambda: c.hail("anna", to="a.*")), "anna-gh", False, "to a.* is not in hail.toml")
+    expect("a to line of -eanna.lead (grep option) is no address: reported", start,
+           c.commit(start, lambda: c.hail("anna", to="-eanna.lead")), "anna-gh", False,
+           "to -eanna.lead is not in hail.toml")
+    expect("a to line holding only a comma: reported", start,
+           c.commit(start, lambda: c.hail("anna", to=",")), "anna-gh", False, "has an empty to entry")
+    expect("a to line with a trailing comma: reported", start,
+           c.commit(start, lambda: c.hail("anna", to="anna.lead,")), "anna-gh", False, "has an empty to entry")
+    expect("a to line holding only spaces: reported", start,
+           c.commit(start, lambda: c.hail("anna", to="   ")), "anna-gh", False, "has no to address")
     expect("a from line of anna.lea. is no address: reported", start,
            c.commit(start, lambda: c.hail("anna", sender="anna.lea.")), "anna-gh", False,
            "from anna.lea. is not in hail.toml")

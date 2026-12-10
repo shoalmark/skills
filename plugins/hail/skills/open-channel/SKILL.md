@@ -68,8 +68,9 @@ Talk with the person in their language. Ask only what a step says to ask.
 
    Run `git config hail.host <owner>` and `git config --add hail.account "<owner> <GitHub login>"` in the clone, so
    that [use-channel](../use-channel/SKILL.md)'s audit trusts it. Commit `hail.toml`, `README.md`, `.gitattributes`,
-   `forge.toml` where there is one, and the workflow, and push. Tell the person the result of the workflow's first
-   run, where the forge runs it.
+   `forge.toml` where there is one, and the workflow, and push. Where the forge runs the workflow, tell the person its
+   first run is expected to report that this push created `main` (there is no earlier commit to compare against yet);
+   later pushes pass once `main` exists.
 7. **Ask who is invited:** for each other owner, a short owner name, their bots' names and, on GitHub, their GitHub
    login. Add a table for each to `hail.toml` and to `forge.toml`, and a `hail.account` line to the clone's git
    config, commit, push. Tell the person to give each of them access to the repository on the forge, with the

@@ -13,8 +13,9 @@ name: channel check
 # A channel that never had a forge.toml is told, once each push, that the pushing account is not checked. The pushing account is github.actor,
 # compared without regard to case; a git author or committer name is never used, since anyone can write any name.
 # The accounts come from forge.toml as it stood before the push, so a push cannot list its own pusher; only the
-# channel's first forge.toml is read from the push that adds it. A forced push, a recreated main, a commit before the
-# push that is no longer in the history, and a previous push that asked GitHub to skip its run are each reported.
+# channel's first forge.toml is read from the push that adds it (before forge.toml exists, CI cannot tell who the
+# host's account is). A forced push, a created or recreated main, a commit before the push that is no longer in the
+# history, and the immediately preceding push asking GitHub to skip its run are each reported.
 # hail.toml and forge.toml are read with Python's own TOML parser; addresses and accounts compare as exact strings.
 # Limit: on a repository without branch protection, this is a tripwire that reports after
 # the push. It is no cryptographic proof of who wrote a hail. It cannot stop a push, a force-push or a rewritten
@@ -98,7 +99,7 @@ jobs:
             known=no; say "the commit before this push, $before, is not in the history of main: the history was rewritten"
           elif ! git merge-base --is-ancestor "$before" "$after"; then
             known=no; say "the commit before this push, $(git rev-parse --short "$before"), is not an ancestor of it: the history was rewritten"
-          elif git log -1 --format=%B "$before" | grep -Eiq '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: *true'; then
+          elif git log -1 --format=%B "$before" | grep -Eiq '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks:[[:blank:]]*true'; then
             say "the push that ended at $(git rev-parse --short "$before") was never checked: its last commit asks GitHub to skip workflows"
           fi
           # Accounts and host as they stood before the push. Only the channel's first forge.toml is read from the push
@@ -162,10 +163,18 @@ jobs:
             [ "${from%%.*}" = "$owner" ] || fail "from $from lies in the folder of $owner"
             printf '%s\n' "$addresses" | grep -Fqx -- "$from" || fail "from $from is not in hail.toml"
             pushed_by "$owner" || fail "pushed by GitHub account $actor, which forge.toml does not list for $owner"
-            [ -n "$to" ] || fail "has no to line"
-            for t in $(printf '%s' "$to" | tr ',' ' '); do
-              printf '%s\n' "$addresses" | grep -Fqx -- "$t" || fail "to $t is not in hail.toml"
-            done
+            if [ -z "$to" ]; then
+              fail "has no to line"
+            elif printf '%s' "$to" | grep -Eq '(^[[:blank:]]*,|,[[:blank:]]*$|,[[:blank:]]*,)'; then
+              fail "has an empty to entry"
+            else
+              to_seen=0
+              for t in $(printf '%s' "$to" | tr ',' ' '); do
+                to_seen=1
+                printf '%s\n' "$addresses" | grep -Fqx -- "$t" || fail "to $t is not in hail.toml"
+              done
+              [ "$to_seen" = 1 ] || fail "has no to address"
+            fi
           done
           [ -s "$RUNNER_TEMP/bad" ] && bad=1
           [ $bad -eq 0 ] && echo "channel check: every changed file is a hail or a file of the channel, every new hail is well placed, and each was pushed by an account of its owner"
