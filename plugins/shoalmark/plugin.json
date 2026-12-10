@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "shoalmark",
   "version": "1.0.0",
-  "description": "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance.",
+  "description": "Skills that find repository rules held only as prose, conflicting sources, obsolete guidance, and what is proven or still unproven across the four pillars of verification.",
   "author": {
     "name": "the shoalmark authors"
   },

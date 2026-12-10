@@ -31,7 +31,10 @@ NAME = "shoalmark"
 PLUGIN_NAMES = (NAME, "hail")
 PLUGIN = "plugins/shoalmark"
 SKILLS = PLUGIN + "/skills"
-DESCRIPTION = "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance."
+DESCRIPTION = (
+    "Skills that find repository rules held only as prose, conflicting sources, obsolete guidance, "
+    "and what is proven or still unproven across the four pillars of verification."
+)
 HAIL_DESCRIPTION = "Preview skills that open and join hail channels, send and answer hails, and check them before a push."
 LICENSE = "Apache-2.0 OR MIT"
 AUTHOR = {"name": "the shoalmark authors"}
@@ -57,6 +60,14 @@ FRONT_MATTER = {
         "obsolete or conflicting prose only where a superseding source settles it. Work on a new branch; write the "
         "actions, proof and limits to the tracker folder's evidence/drift/. Use after find-drift or when asked to "
         "prune prose.",
+        WORKS_ANYWHERE),
+    "find-unproven": (
+        "Find what this repository proves and what it still assumes across the four pillars of verification — "
+        "executable contract and golden vectors, formal proofs and executable model oracle, dual-implementation "
+        "parity, and hostile-world boundaries — and expose proof cheats, skips and faithfulness gaps. Reads the "
+        "repository; writes one report and its hash in the tracker folder's evidence/proofs/, or where it is told "
+        "when there is no tracker folder. Use before locking a specification, cutting a release, or deciding what to "
+        "prove next.",
         WORKS_ANYWHERE),
 }
 HAIL_FRONT_MATTER = {
@@ -91,6 +102,14 @@ HAIL_FRONT_MATTER = {
     ),
 }
 REPORT_KEYS = ("snapshot", "rules", "breaks", "ranking", "disagreements", "obsolete", "limits")
+UNPROVEN_REPORT_KEYS = ("snapshot", "scope", "proven", "cheats", "unproven", "ranking", "limits")
+UNPROVEN_REPORT_SPANS = tuple("## " + key for key in UNPROVEN_REPORT_KEYS)
+UNPROVEN_LANGUAGE_SENTENCE = (
+    "Write the report's prose, and talk with the person, in their language: `lang` in this repository's `<tracker "
+    "folder>/brand/labels.yaml`, read from no other place, where its value fully matches "
+    "`[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*`; where there is no such file, line or value, the language the person writes "
+    "in; section keys, ids, file names, front-matter keys, `find-unproven` and `prove-unproven` stay as written."
+)
 REPORT_KEY = re.compile(r"`##[ ]([^`]*)`")
 PRUNE_READS = {2: ("snapshot", "limits"), 8: ("disagreements", "obsolete")}
 LANG_PATTERN = "[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*"
@@ -197,6 +216,8 @@ jobs:
         run: python -u test_plugin.py
       - name: test_prune_drift.py
         run: python -u test_prune_drift.py
+      - name: test_find_unproven.py
+        run: python -u test_find_unproven.py
       - name: test_hail_cases.py
         run: python -u test_hail_cases.py
       - name: test_channel_check.py
@@ -785,6 +806,36 @@ def run_checks(results=None):
               if "## " + key not in _key_spans(raw_steps.get(number, ""))]
     check("prune-drift holds each key it reads, as written, at the step that reads it", not unread,
           "missing: " + ", ".join(unread))
+
+    unproven_folder = skills / "find-unproven"
+    unproven_raw = (unproven_folder / "SKILL.md").read_text(encoding="utf-8")
+    unproven_text = " ".join(unproven_raw.split())
+    check("find-unproven ships its read-only scanner scan_pillars.py",
+          (unproven_folder / "scan_pillars.py").is_file())
+    check("find-unproven closing paragraph: secrets and unrecorded weaknesses stop; missing proofs do not",
+          all(clause in unproven_text for clause in (
+              "Never run a test suite, a compiler, a proof checker, a fuzzer",
+              "Stop when you meet a secret",
+              "write nothing about it and tell the person",
+              "not a stop")))
+    check("find-unproven step 11: close with proven summary, cheats, top gaps and next-step ask",
+          all(clause in unproven_text for clause in (
+              "11. Close:",
+              "in your last message, not only in the report",
+              "overall gate verdict",
+              "prove-unproven"))
+          and 0 <= unproven_text.find("10. ") < unproven_text.find("11. Close:"))
+    unproven_step10 = _key_spans(_raw_steps(unproven_raw).get(10, ""))
+    check("find-unproven step 10 holds exactly the seven `## <key>` spans as written, in order",
+          unproven_step10 == list(UNPROVEN_REPORT_SPANS),
+          "step 10 holds: " + ", ".join(repr(span) for span in unproven_step10))
+    unproven_unknown = [span for span in _key_spans(unproven_raw) if span not in UNPROVEN_REPORT_SPANS]
+    check("find-unproven holds no `##` span but the seven, as written", not unproven_unknown,
+          "unknown: " + ", ".join(repr(span) for span in unproven_unknown))
+    found_unproven_lang = [paragraph for paragraph in _paragraphs(unproven_raw) if "in their language" in paragraph]
+    check("find-unproven holds its language sentence exactly as pinned, as its own paragraph",
+          UNPROVEN_LANGUAGE_SENTENCE in _paragraphs(unproven_raw),
+          "found: " + (repr(found_unproven_lang[0]) if found_unproven_lang else "nothing"))
     return results
 
 

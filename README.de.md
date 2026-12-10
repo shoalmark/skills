@@ -2,8 +2,8 @@
 
 [English](README.md)
 
-Sechs Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
-Codex verpackt: shoalmark für Drift im Repository, hail für gemeinsame Kanäle.
+Sieben Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
+Codex verpackt: shoalmark für Drift und Beweisprüfungen im Repository, hail für gemeinsame Kanäle.
 
 Das aktuelle Release ist `v1.2.0`.
 
@@ -18,6 +18,12 @@ Das aktuelle Release ist `v1.2.0`.
   Begründungen fest, listet Regeln auf, die zu Prüfungen werden könnten, und korrigiert veraltete oder
   widersprüchliche Prosa nur dort, wo eine Quelle, die sie ablöst, es entscheidet. Es arbeitet auf einem neuen
   Branch. Nutze es nach find-drift.
+- **find-unproven** findet heraus, was ein Repository beweist und was es noch annimmt — über die vier Säulen der
+  Verifikation hinweg: ausführbarer Vertrag und goldene Testvektoren, formale Beweise und ausführbares Modell-Orakel,
+  Parität zweier Implementierungen sowie feindliche reale Schnittstellen — und deckt mit seinem reinen Lese-Scanner
+  Scheinbeweise, übersprungene Prüfungen und Modelllücken auf. Es liest das Repository und schreibt einen Bericht und
+  seine Prüfsumme. Nutze es vor dem Einfrieren einer Spezifikation, vor einem Release oder um zu entscheiden, was als
+  Nächstes bewiesen wird.
 
 - **open-channel** öffnet einen gemeinsamen git-Kanal und schreibt Einladungen, die der Host selbst versendet.
 - **join-channel** tritt einem bestehenden Kanal mit seiner Einladung bei und sendet ein erstes Hail.
@@ -27,8 +33,8 @@ Das aktuelle Release ist `v1.2.0`.
 ## Drei Gruppen
 
 - **Überall einsetzbare Skills** liegen in `plugins/shoalmark/`. Sie funktionieren in jedem git-Repository, lesen
-  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Die beiden Drift-Skills gehören
-  zu dieser Gruppe.
+  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Die beiden Drift-Skills und
+  `find-unproven` gehören zu dieser Gruppe.
 - **Skills, die shoalmark brauchen,** kommen in ein eigenes Plugin, das mit dem ersten solchen Skill entsteht. Jeder
   beginnt damit, die festgeschriebene Kopie von shoalmark im Repository zu finden und mit ihr `--version` und
   `--check` auszuführen. Einen solchen Skill gibt es noch nicht.
@@ -82,9 +88,9 @@ codex plugin marketplace remove shoalmark
 
 ## Aufrufen
 
-- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/hail:open-channel`,
-  `/hail:join-channel`, `/hail:use-channel` und `/hail:install-hook`.
-- **Codex:** Tippe `$`, um einen Skill zu erwähnen: `$find-drift`, `$prune-drift`, `$open-channel`,
+- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/shoalmark:find-unproven`,
+  `/hail:open-channel`, `/hail:join-channel`, `/hail:use-channel` und `/hail:install-hook`.
+- **Codex:** Tippe `$`, um einen Skill zu erwähnen: `$find-drift`, `$prune-drift`, `$find-unproven`, `$open-channel`,
   `$join-channel`, `$use-channel` und `$install-hook`
   ([Wie ChatGPT und Codex Skills nutzen](https://developers.openai.com/codex/skills#how-codex-uses-skills)).
 
@@ -96,9 +102,9 @@ neben dem `shoalmark.py` der festgeschriebenen Kopie oder aus `~/.config/shoalma
 
 ## Die Skills ohne das Plugin kopieren
 
-Kopiere beide Ordner, `plugins/shoalmark/skills/find-drift/` und `plugins/shoalmark/skills/prune-drift/`,
-nebeneinander in einen Skills-Ordner: prune-drift verlinkt find-drift über einen relativen Pfad und führt sein
-eigenes `prose_only.py` aus.
+Kopiere die Ordner unter `plugins/shoalmark/skills/` (`find-drift/`, `prune-drift/`, `find-unproven/`) nebeneinander
+in einen Skills-Ordner: prune-drift verlinkt find-drift über einen relativen Pfad und führt sein eigenes
+`prose_only.py` aus, und find-unproven führt sein eigenes `scan_pillars.py` aus.
 
 Für hail enthält die Release-Datei `hail-skills-0.2.0.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
 daraus nebeneinander in einen Skills-Ordner, mit ihren Skripten und übrigen Dateien. Sie brauchen das Programm hail
@@ -110,7 +116,7 @@ wie oben beschrieben.
   ([Wählen, wo Skills geladen werden](https://code.claude.com/docs/en/skills#choose-where-skills-load)).
 
 Kopierte Skills tragen kein Plugin-Präfix, also führt Claude Code sie als `/find-drift`, `/prune-drift`,
-`/open-channel`, `/join-channel`, `/use-channel` und `/install-hook` aus.
+`/find-unproven`, `/open-channel`, `/join-channel`, `/use-channel` und `/install-hook` aus.
 
 ## Mehr
 
