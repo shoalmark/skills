@@ -46,8 +46,8 @@ def main():
     print(result.stdout, end="")
     lines = result.stdout.splitlines()
     summary = lines[-1] if lines else ""
-    if result.returncode != 0 or re.fullmatch(r"15 cases, 0 failed(?:, with .+)?", summary) is None:
-        print("FAIL: hail cases must exit 0 and report 15 cases, 0 failed; exit " + str(result.returncode))
+    if result.returncode != 0 or re.fullmatch(r"22 cases, 0 failed(?:, with .+)?", summary) is None:
+        print("FAIL: hail cases must exit 0 and report 22 cases, 0 failed; exit " + str(result.returncode))
         return 1
     return 0
 

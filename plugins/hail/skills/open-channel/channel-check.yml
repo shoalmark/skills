@@ -7,6 +7,23 @@ name: channel check
 # It cannot stop a push: it reports within a minute, naming the file. It checks a hail's place and addresses, not its
 # whole form; the hail tool does that on the sender's machine. This workflow is run by the forge alone. No owner's bot
 # ever runs a file of this repository.
+#
+# Sender check, where the channel has a forge.toml: each new hail under hails/<owner>/ must be pushed by a GitHub
+# account that forge.toml lists for that owner, and a change to a file of the channel by an account of the host.
+# A channel that never had a forge.toml is told, once each push, that the pushing account is not checked. The pushing account is github.actor,
+# compared without regard to case; a git author or committer name is never used, since anyone can write any name.
+# The accounts come from forge.toml as it stood before the push, so a push cannot list its own pusher; only the
+# channel's first forge.toml is read from the push that adds it (before forge.toml exists, CI cannot tell who the
+# host's account is). A forced push, a created or recreated main, a commit before the push that is no longer in the
+# history, and the immediately preceding push asking GitHub to skip its run are each reported.
+# hail.toml and forge.toml are read with Python's own TOML parser; addresses and accounts compare as exact strings.
+# Limit: on a repository without branch protection, this is a tripwire that reports after
+# the push. It is no cryptographic proof of who wrote a hail. It cannot stop a push, a force-push or a rewritten
+# history. A push that changes this workflow runs its own changed version, so a writer can switch the check off.
+# A writer who changes forge.toml is reported once; later pushes read the changed file. use-channel's audit.sh, which
+# reads GitHub's push log against accounts kept in each owner's clone, reports both.
+# GitHub tells only the pusher that a run failed. Hails arrive by direct push: a merged pull request names the
+# merger as pusher.
 on:
   push:
     branches: [main]
@@ -27,23 +44,95 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          FORCED: ${{ github.event.forced }}
         run: |
           set -u
           : > "$RUNNER_TEMP/bad"
           cat > "$RUNNER_TEMP/check.sh" <<'CHECK'
-          # The channel's check. Arguments: <before commit, or zeros> <after commit>. Run in the channel's repository.
-          # It reads; it changes nothing and runs nothing from the repository.
+          # The channel's check. Arguments: <before commit, or zeros> <after commit> <pushing GitHub account>
+          # <whether the push was forced>. Run in the channel's repository. It reads; it changes nothing and runs
+          # nothing from the repository.
           set -u
-          before=$1; after=$2; bad=0
+          set -f
+          before=$1; after=$2; actor=$(printf '%s' "${3:-}" | tr '[:upper:]' '[:lower:]'); forced=${4:-}; bad=0
           say() { echo "::error::$1"; bad=1; }
-          addresses=$(git show "$after:hail.toml" 2>/dev/null | awk '
-            { sub(/\r$/, "") }
-            /^\[owners\.[a-z0-9-]+\]$/ { o = substr($0, 9, length($0) - 9); next }
-            /^\[/ { o = "" }
-            o != "" && /^bots *= *\[.*\]$/ { s = $0; sub(/^[^\[]*\[/, "", s); sub(/\].*$/, "", s); gsub(/[" ]/, "", s)
-              n = split(s, a, ","); for (i = 1; i <= n; i++) if (a[i] != "") print o "." a[i] }')
-          [ -n "$addresses" ] || say "hail.toml names no owner with a bot, or is missing"
-          if printf '%s' "$before" | grep -Eq '^0+$' || ! git cat-file -e "$before^{commit}" 2>/dev/null; then
+          # Reads hail.toml or forge.toml with Python's own TOML parser. Arguments: <what> <revision> <file>. It writes one
+          # entry a line to $RUNNER_TEMP/<what>: the host, the addresses <owner>.<bot>, or the accounts <owner> <login>.
+          read_toml() {
+            if git show "$2:$3" 2>/dev/null | python3 -I -c '
+          import re, sys, tomllib
+          what = sys.argv[1]
+          try:
+              data = tomllib.loads(sys.stdin.read())
+          except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+              sys.exit(f"not valid TOML: {error}")
+          name = re.compile(r"[a-z0-9-]+")
+          owners = data.get("owners", {})
+          if not isinstance(owners, dict) or not all(name.fullmatch(o) and isinstance(t, dict) for o, t in owners.items()):
+              sys.exit("each owner must be a table [owners.<name>] named in lower-case letters, digits and hyphens")
+          if what == "host":
+              host = data.get("host")
+              if isinstance(host, str) and name.fullmatch(host):
+                  print(host)
+              sys.exit()
+          key, form = ("bots", name) if what == "addresses" else ("github", re.compile(r"[A-Za-z0-9-]+(\[bot\])?"))
+          for owner, table in owners.items():
+              entries = table.get(key, [])
+              if not isinstance(entries, list) or not all(isinstance(e, str) and form.fullmatch(e) for e in entries):
+                  sys.exit(f"owners.{owner}.{key} must be a list of names")
+              for entry in entries:
+                  print(f"{owner}.{entry}" if what == "addresses" else f"{owner} {entry.lower()}")
+          ' "$1" > "$RUNNER_TEMP/$1" 2> "$RUNNER_TEMP/toml-error"; then
+              return 0
+            fi
+            : > "$RUNNER_TEMP/$1"
+            say "$3 could not be read at $(git rev-parse --short "$2"): $(tr '\n' ' ' < "$RUNNER_TEMP/toml-error")"
+            return 1
+          }
+          # The push must continue the history the previous run checked.
+          known=yes
+          [ "$forced" = true ] && say "this push was forced: it replaced the history of main"
+          if printf '%s' "$before" | grep -Eq '^0+$'; then
+            known=no; say "this push created main: there is no channel before it to check it against"
+          elif ! git cat-file -e "$before^{commit}" 2>/dev/null; then
+            known=no; say "the commit before this push, $before, is not in the history of main: the history was rewritten"
+          elif ! git merge-base --is-ancestor "$before" "$after"; then
+            known=no; say "the commit before this push, $(git rev-parse --short "$before"), is not an ancestor of it: the history was rewritten"
+          elif git log -1 --format=%B "$before" | grep -Eiq '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks:[[:blank:]]*true'; then
+            say "the push that ended at $(git rev-parse --short "$before") was never checked: its last commit asks GitHub to skip workflows"
+          fi
+          # Accounts and host as they stood before the push. Only the channel's first forge.toml is read from the push
+          # that adds it; once forge.toml has been in the history, a push with none before it is refused.
+          forge=; host=; accounts=; unchecked=no
+          if [ "$known" = yes ]; then
+            read_toml host "$before" hail.toml && host=$(cat "$RUNNER_TEMP/host")
+            [ -n "$host" ] || say "hail.toml before this push names no host"
+            if git cat-file -e "$before:forge.toml" 2>/dev/null; then
+              forge=$before
+            elif [ -n "$(git rev-list -1 "$before" -- forge.toml)" ]; then
+              say "forge.toml was removed before this push; the host restores it"
+            elif git cat-file -e "$after:forge.toml" 2>/dev/null; then
+              forge=$after
+              echo "::warning::this push adds the channel's first forge.toml; its accounts are read from this push"
+            else
+              unchecked=yes
+              echo "::notice::this channel has no forge.toml, so the pushing GitHub account is not checked"
+            fi
+          fi
+          if [ -n "$forge" ] && read_toml accounts "$forge" forge.toml; then
+            accounts=$(cat "$RUNNER_TEMP/accounts")
+            [ -n "$accounts" ] || say "forge.toml lists no GitHub account"
+          fi
+          [ -n "$actor" ] || say "the pushing GitHub account is unknown"
+          # Without a known history the run has failed above; the accounts are then not checked file by file.
+          pushed_by() { [ "$known" = no ] || [ "$unchecked" = yes ] || printf '%s\n' "$accounts" | grep -Fqx "$1 $actor"; }
+          addresses=
+          if read_toml addresses "$after" hail.toml; then
+            addresses=$(cat "$RUNNER_TEMP/addresses")
+            [ -n "$addresses" ] || say "hail.toml names no owner with a bot, or is missing"
+          fi
+          if [ "$known" = no ]; then
             changes=$(git ls-tree -r --name-only "$after" | sed 's/^/A	/')
           else
             changes=$(git diff --name-status --no-renames "$before" "$after")
@@ -52,7 +141,9 @@ jobs:
           printf '%s\n' "$changes" | while IFS="$tab" read -r status path; do
             [ -n "$path" ] || continue
             case "$path" in
-              hail.toml|README.md|.gitattributes|.github/workflows/channel-check.yml) continue ;;
+              hail.toml|forge.toml|README.md|.gitattributes|.github/workflows/channel-check.yml)
+                pushed_by "$host" || { echo "::error::$path: changed by GitHub account $actor, which forge.toml does not list for the host $host"; echo x >> "$RUNNER_TEMP/bad"; }
+                continue ;;
               hails/*/*.txt) ;;
               *) echo "::error::$path is neither a hail nor a file of the channel ($status)"; echo x >> "$RUNNER_TEMP/bad"; continue ;;
             esac
@@ -67,16 +158,26 @@ jobs:
             from=$(printf '%s\n' "$body" | sed -n 's/^from: //p' | head -1 | cut -d' ' -f1)
             id=$(printf '%s\n' "$body" | sed -n 's/^id: //p' | head -1)
             to=$(printf '%s\n' "$body" | sed -n 's/^to: //p' | head -1)
+            [ "$path" = "hails/$owner/$name.txt" ] || fail "lies below the folder of $owner; a hail lies in hails/<owner>/ itself"
             [ "$id" = "$name" ] || fail "its id is not its file name"
             [ "${from%%.*}" = "$owner" ] || fail "from $from lies in the folder of $owner"
-            printf '%s\n' "$addresses" | grep -qx "$from" || fail "from $from is not in hail.toml"
-            [ -n "$to" ] || fail "has no to line"
-            for t in $(printf '%s' "$to" | tr ',' ' '); do
-              printf '%s\n' "$addresses" | grep -qx "$t" || fail "to $t is not in hail.toml"
-            done
+            printf '%s\n' "$addresses" | grep -Fqx -- "$from" || fail "from $from is not in hail.toml"
+            pushed_by "$owner" || fail "pushed by GitHub account $actor, which forge.toml does not list for $owner"
+            if [ -z "$to" ]; then
+              fail "has no to line"
+            elif printf '%s' "$to" | grep -Eq '(^[[:blank:]]*,|,[[:blank:]]*$|,[[:blank:]]*,)'; then
+              fail "has an empty to entry"
+            else
+              to_seen=0
+              for t in $(printf '%s' "$to" | tr ',' ' '); do
+                to_seen=1
+                printf '%s\n' "$addresses" | grep -Fqx -- "$t" || fail "to $t is not in hail.toml"
+              done
+              [ "$to_seen" = 1 ] || fail "has no to address"
+            fi
           done
           [ -s "$RUNNER_TEMP/bad" ] && bad=1
-          [ $bad -eq 0 ] && echo "channel check: every changed file is a hail or a file of the channel, and every new hail is well placed"
+          [ $bad -eq 0 ] && echo "channel check: every changed file is a hail or a file of the channel, every new hail is well placed, and each was pushed by an account of its owner"
           exit $bad
           CHECK
-          sh "$RUNNER_TEMP/check.sh" "$BEFORE" "$AFTER"
+          sh "$RUNNER_TEMP/check.sh" "$BEFORE" "$AFTER" "$ACTOR" "$FORCED"

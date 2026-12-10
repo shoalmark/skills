@@ -1,6 +1,6 @@
 {
   "name": "hail",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Preview skills that open and join hail channels, send and answer hails, and check them before a push.",
   "author": {
     "name": "the shoalmark authors"

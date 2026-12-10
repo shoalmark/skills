@@ -5,7 +5,7 @@
 Six agent skills from [shoalmark](https://github.com/shoalmark/shoalmark), packaged as two plugins for Claude Code
 and Codex: shoalmark for repository drift, and hail for shared channels.
 
-The current release is `v1.1.0`.
+The current release is `v1.2.0`.
 
 ## The skills
 
@@ -35,14 +35,17 @@ The current release is `v1.1.0`.
 
 ## The hail preview
 
-The hail plugin is a preview. Three blind runs on macOS tried earlier copies of these skills. The copy published here
-changed after them. In CI, on Linux, macOS and Windows, fifteen cases run its send script and its pre-push hook. The
-skills have not been tried on a real forge, on a channel moved from the earlier preview, or over days.
+The `hail` skills plugin (`hail-skills 0.2.0`) is a preview. Three blind runs on macOS tried earlier copies of these
+skills. The copy published here changed after them. In CI, twenty-two cases run its send script and its pre-push hook
+on Linux, macOS and Windows, and seventy-three cases run its channel-check workflow, push-log audit, owed/new/address
+scripts and session-start catch-up on Linux and macOS. The skills have not been tried on a channel moved from the
+earlier preview.
 
 ## Install and pin
 
-Each plugin has its own version in both manifests: `shoalmark` stays at `1.0.0`; `hail` starts at `0.1.0`.
-The marketplace release is `v1.1.0` and serves both plugins. These versions are separate from the shoalmark
+Each plugin has its own version in both manifests: `shoalmark` stays at `1.0.0`; the `hail` skills plugin
+(`hail-skills`) is at `0.2.0` (separate from the `hail` CLI version). The marketplace release is `v1.2.0` and serves
+both plugins. These versions are separate from the shoalmark
 program's version; shoalmark's Skills page names the marketplace tag each shoalmark release pins. An install
 pinned to the release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
@@ -50,7 +53,7 @@ pinned to the release's tag stays on that release
 **Claude Code:**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.1.0
+/plugin marketplace add shoalmark/skills@v1.2.0
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -58,7 +61,7 @@ pinned to the release's tag stays on that release
 **Codex:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.1.0
+codex plugin marketplace add shoalmark/skills@v1.2.0
 ```
 
 Then restart the ChatGPT desktop app, open the Plugins Directory, choose the shoalmark marketplace and install
@@ -92,7 +95,7 @@ language can differ from the Board's.
 Copy both folders, `plugins/shoalmark/skills/find-drift/` and `plugins/shoalmark/skills/prune-drift/`, side by side
 into one skills folder: prune-drift links to find-drift by a relative path and runs its own `prose_only.py`.
 
-For hail, the release's `hail-skills-0.1.0.zip` contains exactly `plugins/hail/skills/`. Copy its four skill folders
+For hail, the release's `hail-skills-0.2.0.zip` contains exactly `plugins/hail/skills/`. Copy its four skill folders
 side by side into one skills folder, keeping their scripts and other files with them. They need the hail program
 as described above.
 

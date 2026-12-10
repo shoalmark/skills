@@ -52,14 +52,28 @@ Talk with the person in their language. Ask only what a step says to ask.
 5. **Write `README.md`**: what this repository is (a hail channel), that hails lie under `hails/<owner>/`, that
    nothing in it is ever run by an owner's bot, that one workflow, `.github/workflows/channel-check.yml`, is run by
    the forge after each push and reports a file that is no hail, a hail that was changed and a hail in the wrong
-   place, and cannot stop a push; and the line: "Signing is off: a hail here is taken as
+   place, and, where `forge.toml` lists the owners' GitHub accounts, a hail pushed by another account and a file of
+   the channel changed by someone other than the host; that it reports after a push and cannot stop one; and the line: "Signing is off: a hail here is taken as
    its committer's, by the forge's access alone. It is a working record, not proof of who said what."
 6. **Write `.gitattributes`** with the one line `* -text`, so that no machine changes a hail's line ends. Copy
    `channel-check.yml`, the file beside this one, to `.github/workflows/channel-check.yml`, byte for byte. Run
-   `git config hail.owner <owner>` in the clone. Commit `hail.toml`, `README.md`, `.gitattributes` and the workflow and push. Tell the person the result of
-   the workflow's first run, where the forge runs it.
-7. **Ask who is invited:** for each other owner, a short owner name and their bots' names. Add a table for each to
-   `hail.toml`, commit, push. Tell the person to give each of them access to the repository on the forge, with the
+   `git config hail.owner <owner>` in the clone. Where the channel is on GitHub, ask the person for their GitHub
+   login and write `forge.toml` at the root, one table per owner, `github` listing every account that pushes for
+   that owner:
+
+   ```toml
+   [owners.<owner>]
+   github = ["<GitHub login>"]
+   ```
+
+   Run `git config hail.host <owner>` and `git config --add hail.account "<owner> <GitHub login>"` in the clone, so
+   that [use-channel](../use-channel/SKILL.md)'s audit trusts it. Commit `hail.toml`, `README.md`, `.gitattributes`,
+   `forge.toml` where there is one, and the workflow, and push. Where the forge runs the workflow, tell the person its
+   first run is expected to report that this push created `main` (there is no earlier commit to compare against yet);
+   later pushes pass once `main` exists.
+7. **Ask who is invited:** for each other owner, a short owner name, their bots' names and, on GitHub, their GitHub
+   login. Add a table for each to `hail.toml` and to `forge.toml`, and a `hail.account` line to the clone's git
+   config, commit, push. Tell the person to give each of them access to the repository on the forge, with the
    right to push; you cannot do that for them.
 8. **Write the invitation** and show it to the person to send on, one per invited owner:
 

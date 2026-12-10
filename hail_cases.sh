@@ -54,5 +54,33 @@ want "a new branch passes" "pass (1 hail(s) checked" "$(push HEAD:refs/heads/sid
 push >/dev/null; mk 35 8 INFORMATION 'sources: 0'; mk 36 9 REQUEST 'sources: 0'; out=$(push)
 case "$out" in *"has no ask"*) [ "$(onremote 'abc23[89]')" = 0 ] && ok "two hails in one push, the second wrong: the whole push refused" || bad "refused, yet one reached the remote" "$out" ;; *) bad "two hails in one push, the second wrong" "$out" ;; esac
 
-echo "$n cases, $fails failed, with $("$HAIL_BIN" --version)"
+back
+
+# hardening cases (hail-skills 0.2.0)
+want "a regex address in to is refused" "ben.lea. is not in hail.toml" "$(send a lead 'ben.lea.' INFORMATION none 'Hello.')"
+want "an empty comma entry in to is refused" "to has an empty entry" "$(send a lead ',' INFORMATION none 'Hello.')"
+out=$(send a lead ben.lead INFORMATION none '-n literal line.')
+case "$out" in *"filed: anna.lead-"*)
+  f_lit=$(printf '%s\n' "$out" | sed -n 's/^filed: //p' | head -1)
+  grep -Fqx -- '-n literal line.' "$T/a/hails/anna/$f_lit.txt" && ok "a body line starting with -n is preserved" || bad "body line was mangled" "$(cat "$T/a/hails/anna/$f_lit.txt")"
+  ;; *) bad "hail with -n body line was not filed" "$out" ;; esac
+git $G clone -q work.git "$T/my work repo" 2>/dev/null
+( cd a && git pull -q --ff-only && sed 's#repositories = { work = "https://forge.example/cases/work" }#repositories = { work = "https://forge.example/cases/work", spacework = "https://forge.example/cases/spacework" }#' hail.toml > hail.toml.new && mv hail.toml.new hail.toml && git add hail.toml && git commit -q -m spacework && git push -q origin HEAD && git config --add hail.map "spacework=$T/my work repo" )
+( cd b && git pull -q --ff-only && git config --add hail.map "spacework=$T/my work repo" )
+want "a mapped repository path with spaces works in send and pre-push" "filed: ben.lead-" "$(HAIL_SOURCES="spacework:notes.md@$wc" send b lead anna.lead INFORMATION none 'See #1.')"
+a_hooks=$(cd a && cd "$(git rev-parse --git-path hooks)" && pwd)
+printf '#!/bin/sh\necho "custom-hook-refusal" >&2\nexit 1\n' > "$a_hooks/pre-push" && chmod +x "$a_hooks/pre-push"
+out=$(send a lead ben.lead INFORMATION none 'Blocked by hook.')
+rm -f "$a_hooks/pre-push"
+( cd a && git reset -q --hard '@{u}' )
+want "a push hook error is surfaced by send instead of swallowed" "custom-hook-refusal" "$out"
+mkdir -p "$T/custom-home"
+custom_home=$(cd "$T/custom-home" && pwd)
+out=$(HOME="$custom_home" send a lead ben.lead INFORMATION none "Look in $custom_home/secret.txt please.")
+want "a non-standard home folder path in the body is refused" "local home path" "$out"
+( cd "$T/b" && f="hails/ben/sub/ben.lead-20261128T1240Z-abc240.txt" && mkdir -p hails/ben/sub && printf '%s\n' 'hail/1' 'from: ben.lead cli' 'to: anna.lead' 'id: ben.lead-20261128T1240Z-abc240' 're: none' 'marker: INFORMATION' 'written-against: 2026-11-28T12:40:00+00:00' 'sources: 0' 'A subfolder hail.' 'end hail/1' > "$f" && git add "$f" && git commit -q -m "subfolder" )
+out=$(push)
+case "$out" in *"lies below its owner's folder"*) [ "$(onremote abc240)" = 0 ] && ok "a hand-made hail in a subfolder is refused by pre-push, and nothing reaches the remote" || bad "subfolder hail reached remote" "$out" ;; *) bad "subfolder hail was not refused" "$out" ;; esac; back
+
+echo "$n cases, $fails failed, with $("$HAIL_BIN" --version | head -1)"
 [ "$fails" = 0 ]
