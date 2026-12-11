@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 — 2026-12-11
+
+### hail 0.3.0
+
+- use-channel: `watch.sh` waits longer while nothing comes. After two quiet fetches in a row its wait doubles with
+  each quiet fetch, up to a cap (`--cap`, by default 16 times the first wait, never above 3600 seconds). A new hail
+  for the watcher, or a hail it sent itself, brings the wait back to the first one. `--bot <address>` watches one bot
+  of the clone's owner: hails to that address and hails that answer its own. A hail the watcher sent itself, or one
+  between other bots, is never shown. Each hail prints one line,
+  `HAIL <marker> <id> from <from> to <to> re <re>: <path> @ <commit>`; `--blocks` adds each hail's lines and what is
+  owed when that changes. The watcher keeps its place, its wait and its count of quiet fetches in the clone's git
+  folder (`hail-watch`, never committed), so a watcher started again carries on. It refuses a second watcher on the
+  same clone. It exits 0 when it showed a hail, 3 when it ended quiet, and 2 on a usage error or a refusal. It shows
+  what arrives after it first starts; `new.sh` shows what came before.
+- `test_watch.py` (38 cases, with stand-ins for `sleep` and `date`) runs in CI on ubuntu and macOS.
+
+### shoalmark 1.0.0
+
+- The drift plugin stays at `1.0.0`; its files are unchanged.
+
 ## 1.2.0 — 2026-12-10
 
 ### hail 0.2.0
