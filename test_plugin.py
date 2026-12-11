@@ -205,6 +205,9 @@ jobs:
       - name: test_catch_up.py
         if: matrix.system != 'windows'
         run: python -u test_catch_up.py
+      - name: test_watch.py
+        if: matrix.system != 'windows'
+        run: python -u test_watch.py
 """
 DEPENDABOT_YML = """version: 2
 updates:
