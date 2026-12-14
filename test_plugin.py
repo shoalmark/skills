@@ -31,7 +31,7 @@ NAME = "shoalmark"
 PLUGIN_NAMES = (NAME, "hail")
 PLUGIN = "plugins/shoalmark"
 SKILLS = PLUGIN + "/skills"
-DESCRIPTION = "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance."
+DESCRIPTION = "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance, and write runsheets for the acts only a person may do."
 HAIL_DESCRIPTION = "Preview skills that open and join hail channels, send and answer hails, and check them before a push."
 LICENSE = "Apache-2.0 OR MIT"
 AUTHOR = {"name": "the shoalmark authors"}
@@ -43,6 +43,7 @@ SCHEMA_NAME = re.compile(r"(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
 CODEX_INSTALLATION = ("AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE")
 SKILL_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 WORKS_ANYWHERE = "Any git repository. Uses shoalmark.toml when present; never runs shoalmark."
+RUNSHEET_COMPATIBILITY = "Any git repository on GitHub. The sheets it writes need zsh, git, gh and ssh-keygen on the person's machine; never runs shoalmark."
 FRONT_MATTER = {
     "find-drift": (
         "Find every place in this repository where an agent could drift off track — rules kept only as prose, "
@@ -58,6 +59,16 @@ FRONT_MATTER = {
         "actions, proof and limits to the tracker folder's evidence/drift/. Use after find-drift or when asked to "
         "prune prose.",
         WORKS_ANYWHERE),
+    "create-runsheet": (
+        "Write a runsheet for a matter: a zsh script that a person runs for the acts that are theirs alone — "
+        "a signed commit, a push only they may make, a merge, a signed tag, a release, a ruleset lifted and "
+        "restored. The argument is the matter: an id, a path to the record of an order or a hand-back, or a "
+        "phrase of the outcome. Finds the person's word that allows the acts, reads the repository's live "
+        "rules from the forge, writes the sheet from the skeleton, lints it, commits it with its inputs by their "
+        "sums, rehearses it on every path on that commit, pushes that commit, and gives the person one line to "
+        "run. Use when a task needs "
+        "an act only a person may do, or when asked to create a runsheet.",
+        RUNSHEET_COMPATIBILITY),
 }
 HAIL_FRONT_MATTER = {
     "install-hook": (
@@ -208,6 +219,12 @@ jobs:
       - name: test_watch.py
         if: matrix.system != 'windows'
         run: python -u test_watch.py
+      - name: zsh on ubuntu
+        if: matrix.system == 'ubuntu'
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+      - name: test_create_runsheet.py
+        if: matrix.system != 'windows'
+        run: python -u test_create_runsheet.py
 """
 DEPENDABOT_YML = """version: 2
 updates:
@@ -615,7 +632,9 @@ def run_checks(results=None):
             check(relative + " compatibility has 1 to 500 characters when present",
                   compatibility is None or 0 < len(compatibility) <= 500)
             if plugin.name == NAME:
-                check(relative + " carries the works-anywhere compatibility wording", compatibility == WORKS_ANYWHERE)
+                pinned = FRONT_MATTER.get(folder.name, (None, None))[1]
+                check(relative + " carries " + ("the works-anywhere" if pinned == WORKS_ANYWHERE else "its own pinned")
+                      + " compatibility wording", bool(compatibility) and compatibility == pinned)
                 check(relative + " keeps its description and compatibility as written, in English",
                       (description, compatibility) == FRONT_MATTER.get(folder.name))
             elif plugin.name == "hail":

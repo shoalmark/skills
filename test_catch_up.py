@@ -223,6 +223,18 @@ def cases(c, check):
     c.git("pull", "-q", "--ff-only", "origin", "main", cwd=c.ben)
     expect("new: an id in hail-seen is matched literally, not as a regex", c.run("new.sh", c.ben, "--peek"), 0,
            Path(p_lit).stem)
+    # A hail new.sh cannot read: it says so on stderr and does not remember it; readable again, it shows once.
+    unreadable = c.ben / p_lit
+    unreadable.chmod(0o000)
+    if not os.access(str(unreadable), os.R_OK):
+        expect("new: a hail it cannot read is named on stderr and not shown", c.run("new.sh", c.ben), 0,
+               "new: could not read " + p_lit + "; it is not remembered, and shows next time", absent=("  file: " + p_lit,))
+        unreadable.chmod(0o644)
+        first, second = c.run("new.sh", c.ben), c.run("new.sh", c.ben)
+        check("new: a hail it could not read is shown when it can, once, then remembered",
+              first[0] == 0 and ("  file: " + p_lit) in first[1] and second[0] == 0 and Path(p_lit).stem not in second[1],
+              "{} | {}".format(first[1].strip()[-200:], second[1].strip()[-200:]))
+    unreadable.chmod(0o644)
     toml_with_comments = (
         'hail = 1\nedition = 3\nname = "cases"\nhost = "anna"\nsigning = "off"\n\n'
         "[owners.anna]  # host\nbots = [\n  'lead',  # main bot\n  \"helper\",\n]\n\n"

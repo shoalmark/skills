@@ -1,7 +1,7 @@
 {
   "name": "shoalmark",
-  "version": "1.0.0",
-  "description": "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance.",
+  "version": "1.1.0",
+  "description": "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance, and write runsheets for the acts only a person may do.",
   "author": {
     "name": "the shoalmark authors"
   },

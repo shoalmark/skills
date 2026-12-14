@@ -13,11 +13,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "send: run this inside your clone of the channel (the folder that holds hail.toml)" >&2; exit 2; }; cd "$root"
 tr -d '\r' < hail.toml 2>/dev/null | grep -Eq '^edition[[:blank:]]*=[[:blank:]]*3([[:blank:]]*(#.*)?)?$' || { echo "send: this channel's hail.toml is not of hail/1's third edition; its host changes it first (see the open-channel skill, \"A channel from the preview\")" >&2; exit 2; }
 owner=$(git config hail.owner) || { echo "send: this clone has no owner; run: git config hail.owner <owner>" >&2; exit 2; }
-hail=$("$here/find-hail.sh"); [ -n "$hail" ] || { echo "send: the hail program was not found; install it, or set HAIL_BIN to its full path" >&2; exit 2; }
+hail=$(sh "$here/find-hail.sh"); [ -n "$hail" ] || { echo "send: the hail program was not found; install it, or set HAIL_BIN to its full path" >&2; exit 2; }
 "$hail" --version >/dev/null 2>&1 || { echo "send: $hail is an earlier build; install hail 0.1.0 or later" >&2; exit 2; }
 bot=$1; to=$2; marker=$3; re=$4; shift 4
 from="$owner.$bot"
-all=$("$here/addresses.sh")
+all=$(sh "$here/addresses.sh")
 printf '%s\n' "$all" | grep -Fqx -- "$from" || { echo "send: $from is not in hail.toml" >&2; exit 1; }
 if [ -z "$to" ]; then
   echo "send: to is empty" >&2; exit 1
