@@ -2,10 +2,10 @@
 
 [English](README.md)
 
-Sechs Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
-Codex verpackt: shoalmark für Drift im Repository, hail für gemeinsame Kanäle.
+Sieben Agent-Skills aus [shoalmark](https://github.com/shoalmark/shoalmark), als zwei Plugins für Claude Code und
+Codex verpackt: shoalmark für Drift im Repository und Runsheets, hail für gemeinsame Kanäle.
 
-Das aktuelle Release ist `v1.3.0`.
+Das aktuelle Release ist `v1.4.0`.
 
 ## Die Skills
 
@@ -18,6 +18,10 @@ Das aktuelle Release ist `v1.3.0`.
   Begründungen fest, listet Regeln auf, die zu Prüfungen werden könnten, und korrigiert veraltete oder
   widersprüchliche Prosa nur dort, wo eine Quelle, die sie ablöst, es entscheidet. Es arbeitet auf einem neuen
   Branch. Nutze es nach find-drift.
+- **create-runsheet** schreibt ein Runsheet: ein zsh-Skript, das eine Person für die Schritte ausführt, die nur ihr
+  zustehen, etwa einen signierten Commit, einen Merge, einen signierten Tag oder ein Release. Es prüft das Skript mit
+  einem Lint und probt es auf jedem Pfad, bevor die Person es ausführt. Nutze es, wenn eine Aufgabe einen Schritt
+  braucht, den nur eine Person tun darf.
 
 - **open-channel** öffnet einen gemeinsamen git-Kanal und schreibt Einladungen, die der Host selbst versendet.
 - **join-channel** tritt einem bestehenden Kanal mit seiner Einladung bei und sendet ein erstes Hail.
@@ -27,8 +31,8 @@ Das aktuelle Release ist `v1.3.0`.
 ## Drei Gruppen
 
 - **Überall einsetzbare Skills** liegen in `plugins/shoalmark/`. Sie funktionieren in jedem git-Repository, lesen
-  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Die beiden Drift-Skills gehören
-  zu dieser Gruppe.
+  `shoalmark.toml`, wenn das Repository eine hat, und führen shoalmark nie aus. Die beiden Drift-Skills und
+  create-runsheet gehören zu dieser Gruppe; die Runsheets von create-runsheet brauchen zsh, git, gh und ssh-keygen.
 - **Skills, die shoalmark brauchen,** kommen in ein eigenes Plugin, das mit dem ersten solchen Skill entsteht. Jeder
   beginnt damit, die festgeschriebene Kopie von shoalmark im Repository zu finden und mit ihr `--version` und
   `--check` auszuführen. Einen solchen Skill gibt es noch nicht.
@@ -39,16 +43,16 @@ Das aktuelle Release ist `v1.3.0`.
 
 ## Die Vorschau von hail
 
-Das `hail`-Skills-Plugin (`hail-skills 0.3.0`) ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen
+Das `hail`-Skills-Plugin (`hail-skills 0.3.1`) ist eine Vorschau. Drei Blindläufe auf macOS haben frühere Fassungen
 dieser Skills erprobt. Die hier veröffentlichte Fassung wurde danach geändert. In der CI führen zweiundzwanzig Fälle
-auf Linux, macOS und Windows ihr Sendeskript und ihren Pre-Push-Hook aus, dreiundsiebzig Fälle prüfen den
+auf Linux, macOS und Windows ihr Sendeskript und ihren Pre-Push-Hook aus, fünfundsiebzig Fälle prüfen den
 Kanal-Check-Workflow, das Push-Log-Audit, die Skripte für Offenes/Neues/Adressen und den Session-Start-Catch-up auf
-Linux und macOS, und achtunddreißig Fälle prüfen den Watcher auf Linux und macOS. Nicht erprobt sind die Skills auf einem aus der früheren Vorschau umgestellten Kanal.
+Linux und macOS, und achtundachtzig Fälle prüfen den Watcher auf Linux und macOS. Nicht erprobt sind die Skills auf einem aus der früheren Vorschau umgestellten Kanal.
 
 ## Installieren und festschreiben
 
-Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` bleibt bei `1.0.0`; das `hail`-Skills-Plugin
-(`hail-skills`) steht bei `0.3.0` (getrennt von der Version der `hail`-CLI). Das Marketplace-Release ist `v1.3.0` und
+Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` steht bei `1.1.0`; das `hail`-Skills-Plugin
+(`hail-skills`) steht bei `0.3.1` (getrennt von der Version der `hail`-CLI). Das Marketplace-Release ist `v1.4.0` und
 enthält beide Plugins. Diese Versionen sind von der Version des
 Programms shoalmark getrennt; die Skills-Seite von shoalmark nennt den Marketplace-Tag, den jedes Release von
 shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
@@ -57,7 +61,7 @@ shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgesc
 **Claude Code:**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.3.0
+/plugin marketplace add shoalmark/skills@v1.4.0
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -65,7 +69,7 @@ shoalmark festschreibt. Eine Installation, die auf den Tag des Releases festgesc
 **Codex:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.3.0
+codex plugin marketplace add shoalmark/skills@v1.4.0
 ```
 
 Starte dann die ChatGPT-Desktop-App neu, öffne das Plugins Directory, wähle den Marketplace shoalmark und installiere
@@ -98,9 +102,10 @@ neben dem `shoalmark.py` der festgeschriebenen Kopie oder aus `~/.config/shoalma
 
 Kopiere beide Ordner, `plugins/shoalmark/skills/find-drift/` und `plugins/shoalmark/skills/prune-drift/`,
 nebeneinander in einen Skills-Ordner: prune-drift verlinkt find-drift über einen relativen Pfad und führt sein
-eigenes `prose_only.py` aus.
+eigenes `prose_only.py` aus. `plugins/shoalmark/skills/create-runsheet/` steht für sich, mit seinem Ordner
+`scripts`.
 
-Für hail enthält die Release-Datei `hail-skills-0.3.0.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
+Für hail enthält die Release-Datei `hail-skills-0.3.1.zip` genau `plugins/hail/skills/`. Kopiere die vier Skill-Ordner
 daraus nebeneinander in einen Skills-Ordner, mit ihren Skripten und übrigen Dateien. Sie brauchen das Programm hail
 wie oben beschrieben.
 

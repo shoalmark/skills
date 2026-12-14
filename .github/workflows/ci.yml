@@ -78,3 +78,9 @@ jobs:
       - name: test_watch.py
         if: matrix.system != 'windows'
         run: python -u test_watch.py
+      - name: zsh on ubuntu
+        if: matrix.system == 'ubuntu'
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+      - name: test_create_runsheet.py
+        if: matrix.system != 'windows'
+        run: python -u test_create_runsheet.py
