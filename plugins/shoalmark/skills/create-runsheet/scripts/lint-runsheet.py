@@ -1,6 +1,6 @@
 """Lints a runsheet: a zsh script that a bot writes and a person runs. Refuses the traps that stopped earlier sheets.
 
-    python3 -I lint-runsheet.py <sheet> [--gh <the gh program>]
+    python3 -B -I lint-runsheet.py <sheet> [--gh <the gh program>]
 
 Each finding is one line, `<sheet>:<line>: <rule>: <the line>`; the exit status is 1 when there is one, else 0.
 The rules:
@@ -453,7 +453,7 @@ def lint(path, gh=None):
             if key in seen or not flags:
                 continue
             seen.add(key)
-            run = subprocess.run([gh] + words + ["--help"], capture_output=True, text=True)
+            run = subprocess.run([gh] + words + ["--help"], capture_output=True, text=True, encoding="utf-8", errors="replace")
             help_text = run.stdout + run.stderr
             for flag in flags:
                 if not re.search(r"(?<![\w-])" + re.escape(flag) + r"(?![\w-])", help_text):
@@ -466,13 +466,13 @@ def lint(path, gh=None):
 
 def main(argv):
     if not argv or argv[0].startswith("-"):
-        print("usage: python3 -I lint-runsheet.py <sheet> [--gh <the gh program>]", file=sys.stderr)
+        print("usage: python3 -B -I lint-runsheet.py <sheet> [--gh <the gh program>]", file=sys.stderr)
         return 2
     gh = None
     if "--gh" in argv:
         i = argv.index("--gh")
-        if i + 1 >= len(argv):
-            print("lint-runsheet: --gh needs the gh program", file=sys.stderr)
+        if i + 1 >= len(argv) or not argv[i + 1].strip():
+            print("lint-runsheet: --gh needs a non-empty gh program path (install gh before running forge checks)", file=sys.stderr)
             return 2
         gh = argv[i + 1]
     status = lint(argv[0], gh)

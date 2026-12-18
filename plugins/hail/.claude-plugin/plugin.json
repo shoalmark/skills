@@ -1,7 +1,7 @@
 {
   "name": "hail",
-  "version": "0.3.1",
-  "description": "Preview skills that open and join hail channels, send and answer hails, and check them before a push.",
+  "version": "2.0.0",
+  "description": "Lifecycle skills to install hail/2, create or migrate records, join channels, tune agent teams, and harden cryptographic signing.",
   "author": {
     "name": "the shoalmark authors"
   },

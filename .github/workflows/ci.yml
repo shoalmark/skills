@@ -30,54 +30,20 @@ jobs:
           python-version: "${{ matrix.python }}"
       - name: git identity
         run: git config --global user.email ci@example.invalid && git config --global user.name ci && git config --global init.defaultBranch main
-      - name: hail on ubuntu
-        if: matrix.system == 'ubuntu'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-linux-amd64.tar.gz"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-linux-amd64.tar.gz
-          echo "4c801dbe714ba68ed7e01c19b148a2a204d1efd74ed74b83164f9084f85243a9  $archive" | sha256sum --check --strict
-          tar -xzf "$archive" -C "$hail_dir"
-          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
-      - name: hail on macos
-        if: matrix.system == 'macos'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-macos-universal.tar.gz"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-macos-universal.tar.gz
-          echo "9d499e1817604f39a1c4535cf8b3b3876c1f41bc8d8df5d5794aeb724f46a09a  $archive" | shasum -a 256 --check
-          tar -xzf "$archive" -C "$hail_dir"
-          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
-      - name: hail on windows
-        if: matrix.system == 'windows'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-windows-x86_64-unsigned.zip"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-windows-x86_64-unsigned.zip
-          echo "dfe9f45cf7dfeed0efc4d6e226fb6c4916c53841068e6cc9026f7471ca3f3880  $archive" | sha256sum --check --strict
-          python -m zipfile -e "$archive" "$hail_dir"
-          printf 'HAIL_BIN=%s\n' "$(cygpath -w "$hail_dir/hail.exe")" >> "$GITHUB_ENV"
       - name: test_plugin.py
         run: python -u test_plugin.py
       - name: test_prune_drift.py
         run: python -u test_prune_drift.py
-      - name: test_hail_cases.py
-        run: python -u test_hail_cases.py
-      - name: test_channel_check.py
-        if: matrix.system != 'windows'
-        run: python -u test_channel_check.py
-      - name: test_catch_up.py
-        if: matrix.system != 'windows'
-        run: python -u test_catch_up.py
-      - name: test_watch.py
-        if: matrix.system != 'windows'
-        run: python -u test_watch.py
+      - name: test_find_unproven.py
+        run: python -u test_find_unproven.py
+      - name: test_prove_unproven.py
+        run: python -u test_prove_unproven.py
+      - name: test_executable_contract.py
+        run: python -u test_executable_contract.py
+      - name: test_drift_anti_vacuity.py
+        run: python -u test_drift_anti_vacuity.py
+      - name: test_hail_skills.py
+        run: python -u test_hail_skills.py
       - name: zsh on ubuntu
         if: matrix.system == 'ubuntu'
         run: sudo apt-get update -q && sudo apt-get install -y -q zsh

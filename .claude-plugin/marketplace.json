@@ -3,7 +3,7 @@
   "owner": {
     "name": "shoalmark"
   },
-  "description": "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance, and write runsheets for the acts only a person may do.",
+  "description": "Works-anywhere skills for drift, four-pillar proofs, executable contracts and runsheets, plus hail/2 agent coordination skills.",
   "plugins": [
     {
       "name": "shoalmark",

@@ -10,17 +10,16 @@ import sys
 HERE = Path(__file__).resolve().parent
 PUBLIC_ID = re.compile(r"\b(?:FM|RV|SP|HL|FEAT|BUG)-\d+\b")
 HOME_PATH = re.compile(r"(?i)(?:/(?:Users|home)/|[a-z]:[/\\]+Users[/\\]+|~[/\\]|%USERPROFILE%|\$(?:HOME\b|\{HOME\}))")
-ROOT_TEXTS = ("README.md", "README.de.md", "CHANGELOG.md", "SECURITY.md")
+MACHINE_HOME_PATH = re.compile(r"(?i)(?:/(?:Users|home)/|[a-z]:[/\\]+Users[/\\]+|%USERPROFILE%)")
+ROOT_TEXTS = ("README.md", "README.de.md", "INSTALL.md", "INSTALL.de.md", "CHANGELOG.md", "SECURITY.md")
 PUBLIC_ID_SCAN = ("plugins", ".claude-plugin", ".agents", ".github") + ROOT_TEXTS
 HOME_PATH_SCAN = ("plugins", ".claude-plugin", ".agents", ".github")
 TWINS = ("README.md", "README.de.md")
+INSTALL_TWINS = ("INSTALL.md", "INSTALL.de.md")
 REPOSITORY = "https://github.com/shoalmark/shoalmark"
-FEEDBACK = "https://shoalmark.tools/feedback"
-OWN_PAGES = {
-    "README.md": ("https://shoalmark.tools/why-shoalmark.html", "https://shoalmark.tools/setup.html"),
-    "README.de.md": ("https://shoalmark.tools/de/warum-shoalmark.html", "https://shoalmark.tools/de/setup.html"),
-}
-OWN_SITE = {"README.md": "https://shoalmark.tools/", "README.de.md": "https://shoalmark.tools/de/"}
+HAIL_SPEC_REPO = "https://github.com/shoalmark/hail"
+HAIL_RELEASES_REPO = "https://github.com/shoalmark/hail-releases"
+CLOSING_PAGES = ("https://shoalmark.tools/", HAIL_SPEC_REPO, HAIL_RELEASES_REPO, REPOSITORY)
 INSTALL = re.compile(r"marketplace add|plugin install")
 MARKETPLACE_ADD = "marketplace add"
 PIN_SOURCE = "shoalmark/skills@v"
@@ -31,8 +30,18 @@ NAME = "shoalmark"
 PLUGIN_NAMES = (NAME, "hail")
 PLUGIN = "plugins/shoalmark"
 SKILLS = PLUGIN + "/skills"
-DESCRIPTION = "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance, and write runsheets for the acts only a person may do."
-HAIL_DESCRIPTION = "Preview skills that open and join hail channels, send and answer hails, and check them before a push."
+MARKETPLACE_DESCRIPTION = (
+    "Works-anywhere skills for drift, four-pillar proofs, executable contracts and runsheets, "
+    "plus hail/2 agent coordination skills."
+)
+DESCRIPTION = (
+    "Works-anywhere skills for drift audits, prose-only pruning, four-pillar verification proofs, "
+    "executable contracts, and human runsheets."
+)
+HAIL_DESCRIPTION = (
+    "Lifecycle skills to install hail/2, create or migrate records, join channels, tune agent teams, "
+    "and harden cryptographic signing."
+)
 LICENSE = "Apache-2.0 OR MIT"
 AUTHOR = {"name": "the shoalmark authors"}
 HOLDER_FILES = ("NOTICE", "LICENSE-MIT")
@@ -42,89 +51,144 @@ SCHEMA_PROPERTIES = ("$schema", "name", "version", "description", "author", "hom
 SCHEMA_NAME = re.compile(r"(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
 CODEX_INSTALLATION = ("AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE")
 SKILL_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-WORKS_ANYWHERE = "Any git repository. Uses shoalmark.toml when present; never runs shoalmark."
+WORKS_ANYWHERE = "Any git repository."
+WORKS_ANYWHERE_OR_FOLDER = "Any git repository or standalone folder (pinned by SHA-256 sums)."
 RUNSHEET_COMPATIBILITY = "Any git repository on GitHub. The sheets it writes need zsh, git, gh and ssh-keygen on the person's machine; never runs shoalmark."
+CONTRACT_COMPATIBILITY = "Any git repository with Python 3.9+ (optional hail 0.2.0 or later binding); never runs shoalmark."
+MAX_DESCRIPTION_WORDS = 25
 FRONT_MATTER = {
     "find-drift": (
-        "Find every place in this repository where an agent could drift off track — rules kept only as prose, "
-        "sources that disagree, and obsolete text that still reads as live — and rank what can become a check. "
-        "Reads the repository; writes one report and its hash in the tracker folder's evidence/drift/, or where it is "
-        "told when there is no tracker folder. Use before a release or before pruning prose; after a single rule or "
-        "ruling changes, run steps 3 to 7 on the sources it touches.",
-        WORKS_ANYWHERE),
+        "Find prose-only rules, conflicting sources, and obsolete guidance, rank checkable rules, and write a hashed "
+        "drift report. Use before releases or before pruning prose.",
+        WORKS_ANYWHERE_OR_FOLDER),
     "prune-drift": (
-        "Prune recorded history from comments and unread docstrings in tracked code, using find-drift's report and a "
-        "proof that code stays the same. Record missing reasons first, list rules that could become checks, and fix "
-        "obsolete or conflicting prose only where a superseding source settles it. Work on a new branch; write the "
-        "actions, proof and limits to the tracker folder's evidence/drift/. Use after find-drift or when asked to "
-        "prune prose.",
+        "Prune verified history from code comments and unread docstrings using a fresh find-drift report and "
+        "prose-only proof, and fix settled prose. Use after find-drift.",
         WORKS_ANYWHERE),
     "create-runsheet": (
-        "Write a runsheet for a matter: a zsh script that a person runs for the acts that are theirs alone — "
-        "a signed commit, a push only they may make, a merge, a signed tag, a release, a ruleset lifted and "
-        "restored. The argument is the matter: an id, a path to the record of an order or a hand-back, or a "
-        "phrase of the outcome. Finds the person's word that allows the acts, reads the repository's live "
-        "rules from the forge, writes the sheet from the skeleton, lints it, commits it with its inputs by their "
-        "sums, rehearses it on every path on that commit, pushes that commit, and gives the person one line to "
-        "run. Use when a task needs "
-        "an act only a person may do, or when asked to create a runsheet.",
+        "Write, lint, file, and rehearse a zsh runsheet for acts only a person may do, such as signed commits, "
+        "merges, tags, or releases.",
         RUNSHEET_COMPATIBILITY),
+    "find-unproven": (
+        "Audit what a repo proves or assumes across the four pillars of verification, expose proof cheats, and write "
+        "a hashed report. Use before releases.",
+        WORKS_ANYWHERE_OR_FOLDER),
+    "prove-unproven": (
+        "Close one verification gap or proof cheat from a fresh find-unproven report with kill-proof evidence and a "
+        "mechanical delta gate. Use after find-unproven.",
+        WORKS_ANYWHERE),
+    "create-executable-contract": (
+        "Turn prose rules or a bounded multi-step goal into an executable ALLOW/HOLD contract over local git, "
+        "GitHub PR, or hail/2 evidence.",
+        CONTRACT_COMPATIBILITY),
 }
 HAIL_FRONT_MATTER = {
-    "install-hook": (
-        "Install hail's pre-push hook in a clone of a hail channel: before a push leaves the machine, every hail "
-        "it adds is checked by the hail program under the channel's own settings, and a hail that does not pass "
-        "stops the push. Use when the person wants their clone of a channel guarded, or says 'install the hail "
-        "hook'.",
-        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and hail 0.1.0 or later. A "
-        "clone of a channel whose hail.toml is of hail/1's third edition.",
+    "install-hail": (
+        "Install and set up hail/2 so your agents connect across apps and machines without copy-paste. Use to start "
+        "with hail/2 from scratch.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.0 or later. Works on macOS, Linux, "
+        "and Windows.",
+    ),
+    "create-channel": (
+        "Create a new hail/2 record from an approved starter plan or migrate an existing hail/1 channel to hail/2. "
+        "Use to create or upgrade a channel.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.0 or later. An empty private git "
+        "repository on a forge the person controls.",
     ),
     "join-channel": (
-        "Join a hail channel another person opened: a shared git repository through which the bots of two or more "
-        "owners send each other hails. Use when the person has an invitation to a channel, or says 'join the hail "
-        "channel at …'.",
-        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. Access to "
-        "the channel's repository, given by its host on the forge.",
+        "Join an existing hail/2 record from a host invitation or hail/1 cutover hail after verifying record-id and "
+        "pusher trust. Use when joining a record.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.0 or later.",
     ),
-    "open-channel": (
-        "Open a hail channel: a shared git repository through which the bots of two or more owners send each other "
-        "hails. Use when the person wants their bots to work with another person's bots, or says 'open a channel'. "
-        "The person is the host; this sets up hail.toml and writes the invitation they send on.",
-        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. A repository "
-        "on a forge that the person has made and can invite others to.",
+    "tune-hail": (
+        "Diagnose a live hail/2 record via hail replay --json and apply 1-2 evidence-backed team, attention, or spend "
+        "upgrades. Use after bots are already talking.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.0 or later. An active hail/2 "
+        "record with real hails.",
     ),
-    "use-channel": (
-        "Send, answer and list hails in a hail channel: a shared git repository through which the bots of two or "
-        "more owners work together. Use when the person or a task says to hail another owner's bot, to answer a "
-        "hail, to see what is owed, or to watch a channel.",
-        "git, a POSIX shell (on Windows: the shell that Git for Windows installs), and the hail tool. A clone of a "
-        "channel set up by open-channel or join-channel.",
+    "harden-channel": (
+        "Add root keys and upgrade a hail/2 record from optional signing to gradual or enforced cryptographic signing. "
+        "Use only when hardening signing.",
+        "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.0 or later.",
     ),
 }
+UNPROVEN_REPORT_KEYS = ("snapshot", "scope", "proven", "cheats", "unproven", "ranking", "limits")
+UNPROVEN_REPORT_SPANS = tuple("## " + key for key in UNPROVEN_REPORT_KEYS)
+UNPROVEN_LANGUAGE_SENTENCE = (
+    "Write the report's prose, and talk with the person, in the language the person writes in; section keys, ids, "
+    "file names, front-matter keys, `find-unproven` and `prove-unproven` stay as written."
+)
+STOP_ON_SECRET = {
+    "find-drift": (
+        "Stop when you meet a secret (a credential, key or token) or find a security weakness no record already names: "
+        "write nothing about it and tell the person."
+    ),
+    "prune-drift": (
+        "Stop when you meet a secret (a credential, key or token) or find a security weakness no record already names: "
+        "write nothing about it, name only the class left out as a limit, and tell the person."
+    ),
+    "find-unproven": (
+        "Stop when you meet a secret (a credential, key or token) or find an unrecorded security weakness in "
+        "production code: write nothing about it and tell the person."
+    ),
+    "prove-unproven": (
+        "Stop when you meet a secret (a credential, key or token) or uncover an unrecorded security weakness in "
+        "production code: write nothing about it, name only the class left out as a limit, and tell the person."
+    ),
+    "create-runsheet": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into a sheet or its folder, name only the omitted class as a limit, and tell the person directly."
+    ),
+    "create-executable-contract": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into contracts, ledgers, or reports, name only the omitted class as a limit, and tell the person "
+        "directly."
+    ),
+    "install-hail": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into reports, cards, feedback, or hails, name only the omitted class as a limit, and tell the person "
+        "directly."
+    ),
+    "create-channel": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into reports, cards, or hails, name only the omitted class as a limit, and tell the person directly."
+    ),
+    "join-channel": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into reports, cards, or hails, name only the omitted class as a limit, and tell the person directly."
+    ),
+    "tune-hail": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into reports, cards, or hails, name only the omitted class as a limit, and tell the person directly."
+    ),
+    "harden-channel": (
+        "Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing "
+        "about it into reports, cards, or hails, name only the omitted class as a limit, and tell the person directly."
+    ),
+}
+DE_STOP_ON_SECRET = (
+    "Stoppe sofort, wenn du auf ein Geheimnis (Zugangsdaten, Schlüssel oder Token) oder eine undokumentierte "
+    "Sicherheitslücke stößt: schreibe nichts darüber in Berichte, Karten, Feedback oder Hails, nenne nur die "
+    "ausgelassene Klasse als Grenze und sage es der Person direkt."
+)
+REMOVED_SCRIPTS = re.compile(r"\b(?:audit\.sh|hail_cases\.sh)\b")
+PROVE_READS = {2: ("snapshot", "limits"), 3: ("cheats", "unproven", "ranking")}
 REPORT_KEYS = ("snapshot", "rules", "breaks", "ranking", "disagreements", "obsolete", "limits")
 REPORT_KEY = re.compile(r"`##[ ]([^`]*)`")
 PRUNE_READS = {2: ("snapshot", "limits"), 8: ("disagreements", "obsolete")}
 LANG_PATTERN = "[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*"
 LANGUAGE_CLAUSES = (
-    "talk with the person, in their language:",
-    "`lang` in this repository's `<tracker folder>/brand/labels.yaml`, read from no other place,",
-    "where its value fully matches `" + LANG_PATTERN + "`;",
-    "the language the person writes in;",
+    "talk with the person, in the language the person writes in;",
     "section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift` stay as written.",
 )
 LANGUAGE_SENTENCE = {
     "find-drift": (
-        "Write the prose of the report and the supplement, and talk with the person, in their language: `lang` in "
-        "this repository's `<tracker folder>/brand/labels.yaml`, read from no other place, where its value fully "
-        "matches `[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*`; where there is no such file, line or value, the language the "
-        "person writes in; section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift` stay as "
-        "written."
+        "Write the prose of the report and the supplement, and talk with the person, in the language the person "
+        "writes in; section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift` stay as written."
     ),
     "prune-drift": (
-        "Write the report's prose, and talk with the person, in their language: `lang` in this repository's `<tracker "
-        "folder>/brand/labels.yaml`, read from no other place, where its value fully matches "
-        "`[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*`; where there is no such file, line or value, the language the person "
-        "writes in; section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift` stay as written."
+        "Write the report's prose, and talk with the person, in the language the person writes in; section keys, ids, "
+        "file names, front-matter keys, `find-drift` and `prune-drift` stay as written."
     ),
 }
 REPORT_SPANS = tuple("## " + key for key in REPORT_KEYS)
@@ -171,54 +235,20 @@ jobs:
           python-version: "${{ matrix.python }}"
       - name: git identity
         run: git config --global user.email ci@example.invalid && git config --global user.name ci && git config --global init.defaultBranch main
-      - name: hail on ubuntu
-        if: matrix.system == 'ubuntu'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-linux-amd64.tar.gz"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-linux-amd64.tar.gz
-          echo "4c801dbe714ba68ed7e01c19b148a2a204d1efd74ed74b83164f9084f85243a9  $archive" | sha256sum --check --strict
-          tar -xzf "$archive" -C "$hail_dir"
-          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
-      - name: hail on macos
-        if: matrix.system == 'macos'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-macos-universal.tar.gz"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-macos-universal.tar.gz
-          echo "9d499e1817604f39a1c4535cf8b3b3876c1f41bc8d8df5d5794aeb724f46a09a  $archive" | shasum -a 256 --check
-          tar -xzf "$archive" -C "$hail_dir"
-          printf 'HAIL_BIN=%s/hail\n' "$hail_dir" >> "$GITHUB_ENV"
-      - name: hail on windows
-        if: matrix.system == 'windows'
-        shell: bash
-        run: |
-          hail_dir="$RUNNER_TEMP/hail"
-          mkdir -p "$hail_dir"
-          archive="$hail_dir/hail-v0.1.0-windows-x86_64-unsigned.zip"
-          curl --fail --location --silent --show-error --output "$archive" https://github.com/shoalmark/hail-releases/releases/download/hail-v0.1.0/hail-v0.1.0-windows-x86_64-unsigned.zip
-          echo "dfe9f45cf7dfeed0efc4d6e226fb6c4916c53841068e6cc9026f7471ca3f3880  $archive" | sha256sum --check --strict
-          python -m zipfile -e "$archive" "$hail_dir"
-          printf 'HAIL_BIN=%s\n' "$(cygpath -w "$hail_dir/hail.exe")" >> "$GITHUB_ENV"
       - name: test_plugin.py
         run: python -u test_plugin.py
       - name: test_prune_drift.py
         run: python -u test_prune_drift.py
-      - name: test_hail_cases.py
-        run: python -u test_hail_cases.py
-      - name: test_channel_check.py
-        if: matrix.system != 'windows'
-        run: python -u test_channel_check.py
-      - name: test_catch_up.py
-        if: matrix.system != 'windows'
-        run: python -u test_catch_up.py
-      - name: test_watch.py
-        if: matrix.system != 'windows'
-        run: python -u test_watch.py
+      - name: test_find_unproven.py
+        run: python -u test_find_unproven.py
+      - name: test_prove_unproven.py
+        run: python -u test_prove_unproven.py
+      - name: test_executable_contract.py
+        run: python -u test_executable_contract.py
+      - name: test_drift_anti_vacuity.py
+        run: python -u test_drift_anti_vacuity.py
+      - name: test_hail_skills.py
+        run: python -u test_hail_skills.py
       - name: zsh on ubuntu
         if: matrix.system == 'ubuntu'
         run: sudo apt-get update -q && sudo apt-get install -y -q zsh
@@ -306,7 +336,10 @@ def _same(values):
 def _files(path):
     if path.is_file():
         return [path]
-    return sorted(item for item in path.rglob("*") if item.is_file()) if path.is_dir() else []
+    return sorted(
+        item for item in path.rglob("*")
+        if item.is_file() and "__pycache__" not in item.parts and item.suffix != ".pyc"
+    ) if path.is_dir() else []
 
 
 def _is_link(path):
@@ -514,8 +547,8 @@ def run_checks(results=None):
     in_markets = [where for label, market in markets for where, _ in _versions(label, market)]
     check("neither marketplace sets version: not at its top level, in metadata or in an entry", not in_markets,
           "set in: " + ", ".join(in_markets))
-    check("Claude marketplace carries shoalmark's description at its top level",
-          claude_market.get("description") == DESCRIPTION)
+    check("Claude marketplace carries the two-plugin marketplace description at its top level",
+          claude_market.get("description") == MARKETPLACE_DESCRIPTION)
 
     changelog = HERE / "CHANGELOG.md"
     headings = re.findall(r"(?m)^(##[ \t]+(.+?)[ \t]*)$", _text(changelog))
@@ -601,9 +634,11 @@ def run_checks(results=None):
               + ("; no Copyright line names it in: " + ", ".join(unnamed) if unnamed else ""))
 
     skills = HERE / SKILLS
-    check("plugins/shoalmark/skills contains skills", skills.is_dir() and any(path.is_dir() for path in skills.iterdir()))
+    check("plugins/shoalmark/skills holds exactly the six works-anywhere skills",
+          skills.is_dir() and sorted(path.name for path in skills.iterdir() if path.is_dir())
+          == sorted(FRONT_MATTER))
     hail_skills = HERE / "plugins/hail/skills"
-    check("plugins/hail/skills holds exactly the four needs-hail skills",
+    check("plugins/hail/skills holds exactly the five needs-hail skills",
           hail_skills.is_dir() and sorted(path.name for path in hail_skills.iterdir() if path.is_dir())
           == sorted(HAIL_FRONT_MATTER))
     plugin_entries = sorted((HERE / "plugins").iterdir()) if (HERE / "plugins").is_dir() else []
@@ -628,6 +663,13 @@ def run_checks(results=None):
             check(relative + " name meets the Agent Skills rules", len(name) <= 64 and SKILL_NAME.fullmatch(name) is not None)
             description = fields.get("description", "")
             check(relative + " description has 1 to 1024 characters", 0 < len(description) <= 1024)
+            word_count = len(description.split())
+            check(relative + " description stays within the " + str(MAX_DESCRIPTION_WORDS) + "-word context budget",
+                  0 < word_count <= MAX_DESCRIPTION_WORDS, "words: " + str(word_count))
+            flat_body = " ".join(text.split())
+            expected_refusal = STOP_ON_SECRET.get(folder.name, "")
+            check(relative + " carries the exact pinned stop-on-secret and weakness refusal sentence",
+                  bool(expected_refusal) and expected_refusal in flat_body)
             compatibility = fields.get("compatibility")
             check(relative + " compatibility has 1 to 500 characters when present",
                   compatibility is None or 0 < len(compatibility) <= 500)
@@ -675,6 +717,33 @@ def run_checks(results=None):
         for path in _files(HERE / relative):
             text = path.read_bytes().decode("utf-8", errors="replace")
             check(path.relative_to(HERE).as_posix() + " has no home folder path", HOME_PATH.search(text) is None)
+    for relative in ROOT_TEXTS:
+        text = (HERE / relative).read_bytes().decode("utf-8", errors="replace")
+        check(relative + " has no machine home path (/Users/, /home/, C:\\Users\\)", MACHINE_HOME_PATH.search(text) is None)
+
+    install_twins = {}
+    for relative in INSTALL_TWINS:
+        install_twins[relative] = (HERE / relative).read_text(encoding="utf-8")
+    inst_en, inst_de = (_markdown(install_twins[relative]) for relative in INSTALL_TWINS)
+    check("INSTALL.md and INSTALL.de.md have the same sequence of heading levels",
+          inst_en["levels"] == inst_de["levels"] and bool(inst_en["levels"]),
+          str(inst_en["levels"]) + " vs " + str(inst_de["levels"]))
+    install_link_issues = []
+    for relative, expected_target in (
+        ("INSTALL.md", "plugins/hail/skills/install-hail/SKILL.md"),
+        ("INSTALL.de.md", "plugins/hail/skills/install-hail/INSTALL.de.md"),
+    ):
+        links = _links(install_twins[relative])
+        if expected_target not in links:
+            install_link_issues.append(relative + " lacks " + expected_target)
+        for link in links:
+            if not link.startswith("http") and not (HERE / link).is_file():
+                install_link_issues.append(relative + " broken link " + link)
+    check("INSTALL.md and INSTALL.de.md link valid install-hail targets and cross-link cleanly",
+          not install_link_issues
+          and "INSTALL.de.md" in _links(install_twins["INSTALL.md"])
+          and "INSTALL.md" in _links(install_twins["INSTALL.de.md"]),
+          "; ".join(install_link_issues))
 
     twins = {}
     for relative in TWINS:
@@ -697,13 +766,9 @@ def run_checks(results=None):
                      for relative, parts in zip(TWINS, (english, german))))
     closing = []
     for relative, parts in zip(TWINS, (english, german)):
-        wanted = (REPOSITORY, FEEDBACK) + OWN_PAGES[relative]
-        closing += [relative + " last section lacks " + link for link in wanted if link not in _links(parts["last"])]
-        for link in _links(twins[relative]):
-            site = max((path for path in OWN_SITE.values() if link.startswith(path)), key=len, default=None)
-            if link != FEEDBACK and site not in (None, OWN_SITE[relative]):
-                closing.append(relative + " links " + link + ", a page in another language")
-    check(pair + " end with the repository, the feedback form and their own language's Why and setup pages",
+        last_links = _links(parts["last"])
+        closing += [relative + " last section lacks " + link for link in CLOSING_PAGES if link not in last_links]
+    check(pair + " end with the hail/shoalmark site, spec repo, releases repo, and shoalmark repo",
           not closing, "; ".join(closing))
     unpinned = []
     for relative, parts in zip(TWINS, (english, german)):
@@ -749,7 +814,7 @@ def run_checks(results=None):
           all(clause in find_text for clause in (
               "11. Close:",
               "in your last message, not only in the report",
-              "ask whether to file them as asks"))
+              "ask whether to track them as issues or fix them in a follow-up commit"))
           and 0 <= find_text.find("10. ") < find_text.find("11. Close:")
           and prune_link is not None and (find_folder / prune_link.group(1)).is_file())
 
@@ -790,7 +855,7 @@ def run_checks(results=None):
         check(skill + " carries the language rule in one sentence", not missing, "missing: " + " | ".join(missing))
 
     for skill, raw in (("find-drift", find_raw), ("prune-drift", prune_raw)):
-        found = [paragraph for paragraph in _paragraphs(raw) if "in their language" in paragraph]
+        found = [paragraph for paragraph in _paragraphs(raw) if "language the person writes in" in paragraph]
         check(skill + " holds its language sentence exactly as pinned, as its own paragraph",
               LANGUAGE_SENTENCE[skill] in _paragraphs(raw), "found: " + (repr(found[0]) if found else "nothing"))
 
@@ -807,6 +872,128 @@ def run_checks(results=None):
               if "## " + key not in _key_spans(raw_steps.get(number, ""))]
     check("prune-drift holds each key it reads, as written, at the step that reads it", not unread,
           "missing: " + ", ".join(unread))
+
+    # Four-pillars verification skills (find-unproven & prove-unproven)
+    unproven_folder = skills / "find-unproven"
+    unproven_raw = (unproven_folder / "SKILL.md").read_text(encoding="utf-8")
+    unproven_text = " ".join(unproven_raw.split())
+    check("find-unproven ships its read-only scanner scan_pillars.py",
+          (unproven_folder / "scan_pillars.py").is_file())
+    check("find-unproven closing paragraph: secrets and unrecorded weaknesses stop; missing proofs do not",
+          all(clause in unproven_text for clause in (
+              "Never run a test suite, a compiler, a proof checker, a fuzzer",
+              "Stop when you meet a secret",
+              "write nothing about it and tell the person",
+              "not a stop")))
+    unproven_close = unproven_text.partition("11. Close:")[2].split(" Never run a test suite,", 1)[0]
+    prove_link = re.search(r"\[prove-unproven\]\(([^)]+)\)", unproven_close)
+    check("find-unproven step 11: close with proven summary, cheats, top gaps and the prove-unproven link",
+          all(clause in unproven_text for clause in (
+              "11. Close:",
+              "in your last message, not only in the report",
+              "overall gate verdict",
+              "prove-unproven"))
+          and 0 <= unproven_text.find("10. ") < unproven_text.find("11. Close:")
+          and prove_link is not None and (unproven_folder / prove_link.group(1)).is_file())
+    unproven_step10 = _key_spans(_raw_steps(unproven_raw).get(10, ""))
+    check("find-unproven step 10 holds exactly the seven `## <key>` spans as written, in order",
+          unproven_step10 == list(UNPROVEN_REPORT_SPANS),
+          "step 10 holds: " + ", ".join(repr(span) for span in unproven_step10))
+    unproven_unknown = [span for span in _key_spans(unproven_raw) if span not in UNPROVEN_REPORT_SPANS]
+    check("find-unproven holds no `##` span but the seven, as written", not unproven_unknown,
+          "unknown: " + ", ".join(repr(span) for span in unproven_unknown))
+    found_unproven_lang = [paragraph for paragraph in _paragraphs(unproven_raw) if "language the person writes in" in paragraph]
+    check("find-unproven holds its language sentence exactly as pinned, as its own paragraph",
+          UNPROVEN_LANGUAGE_SENTENCE in _paragraphs(unproven_raw),
+          "found: " + (repr(found_unproven_lang[0]) if found_unproven_lang else "nothing"))
+
+    prove_folder = skills / "prove-unproven"
+    prove_raw = (prove_folder / "SKILL.md").read_text(encoding="utf-8")
+    prove_text = " ".join(prove_raw.split())
+    check("prove-unproven ships its mechanical delta gate check_delta.py",
+          (prove_folder / "check_delta.py").is_file())
+    find_unproven_link = re.search(r"\[find-unproven\]\(([^)]+)\)", _steps(prove_raw).get(1, ""))
+    check("prove-unproven step 1 links find-unproven by relative path and snapshots companion pins",
+          find_unproven_link is not None
+          and (prove_folder / find_unproven_link.group(1)).is_file()
+          and "--save-pins" in _steps(prove_raw).get(1, ""))
+    check("prove-unproven holds its language sentence exactly as pinned, as its own paragraph",
+          UNPROVEN_LANGUAGE_SENTENCE in _paragraphs(prove_raw))
+    prove_unknown = [span for span in _key_spans(prove_raw) if span not in UNPROVEN_REPORT_SPANS]
+    check("prove-unproven holds no `##` span outside find-unproven's seven, as written", not prove_unknown,
+          "unknown: " + ", ".join(repr(span) for span in prove_unknown))
+    prove_raw_steps = _raw_steps(prove_raw)
+    prove_unread = ["step " + str(number) + ": ## " + key for number, keys in sorted(PROVE_READS.items())
+                    for key in keys if "## " + key not in _key_spans(prove_raw_steps.get(number, ""))]
+    check("prove-unproven holds each key it reads, as written, at the step that reads it", not prove_unread,
+          "missing: " + ", ".join(prove_unread))
+    check("prove-unproven enforces two-seat separation, non-vacuity, kill-proof gates, and check_delta.py",
+          all(clause in prove_text for clause in (
+              "never self-certify `gate-ready`",
+              "built-unreviewed",
+              "Kill-proof gate:",
+              "Non-vacuity gate:",
+              "check_delta.py",
+              "Spec Disagreement")))
+    check("prove-unproven closing paragraph: secrets and unrecorded weaknesses stop; documented gaps do not",
+          all(clause in prove_text for clause in (
+              "Never push, merge, rewrite history, use the network, edit any `--with` companion",
+              "Stop when you meet a secret",
+              "name only the class left out as a limit, and tell the person",
+              "is not a stop")))
+    check("prove-unproven step 11: close with delta, kill-proof summary, disagreements and review status",
+          all(clause in prove_text for clause in (
+              "11. Close:",
+              "in your last message, not only in the report",
+              "built-unreviewed"))
+          and 0 <= prove_text.find("10. ") < prove_text.find("11. Close:"))
+
+    # Executable contract & hail/2 structural + EN/DE parity checks
+    contract_folder = skills / "create-executable-contract"
+    check("create-executable-contract ships scripts/check_contract.py",
+          (contract_folder / "scripts" / "check_contract.py").is_file())
+    install_folder = hail_skills / "install-hail"
+    install_en_raw = (install_folder / "SKILL.md").read_text(encoding="utf-8")
+    install_de_raw = (install_folder / "INSTALL.de.md").read_text(encoding="utf-8")
+    install_en_body = install_en_raw.split("---", 2)[2] if install_en_raw.startswith("---") else install_en_raw
+    en_md, de_md = _markdown(install_en_body), _markdown(install_de_raw)
+    check("install-hail SKILL.md and INSTALL.de.md share the exact same heading-level sequence",
+          en_md["levels"] == de_md["levels"],
+          "EN: " + str(en_md["levels"]) + " | DE: " + str(de_md["levels"]))
+    check("install-hail SKILL.md and INSTALL.de.md share the same count of fenced code blocks",
+          len(en_md["blocks"]) == len(de_md["blocks"]),
+          "EN: " + str(len(en_md["blocks"])) + " | DE: " + str(len(de_md["blocks"])))
+    check("install-hail INSTALL.de.md carries the exact German stop-on-secret and weakness refusal sentence",
+          DE_STOP_ON_SECRET in " ".join(install_de_raw.split()))
+    check("create-channel ships external channel-check.yml workflow template",
+          (hail_skills / "create-channel" / "channel-check.yml").is_file())
+    stale_scripts = _hits(REMOVED_SCRIPTS, HERE / "plugins")
+    check("plugins/ names neither removed legacy script (audit.sh, hail_cases.sh)",
+          not stale_scripts, "\n        ".join(stale_scripts))
+    legacy_tracker_re = re.compile(r"shoalmark\.toml|docs/work-tracker|brand/labels\.yaml|file them as asks")
+    legacy_tracker_hits = [
+        p.relative_to(HERE).as_posix()
+        for p in sorted((HERE / SKILLS).glob("*/SKILL.md"))
+        if legacy_tracker_re.search(p.read_text(encoding="utf-8"))
+    ]
+    check("plugins/shoalmark skills carry zero retired legacy-tracker references (shoalmark.toml, docs/work-tracker, brand/labels.yaml, file them as asks)",
+          not legacy_tracker_hits, "; ".join(legacy_tracker_hits))
+    cross_links = []
+    for md in sorted((HERE / "plugins").rglob("*.md")):
+        txt = md.read_text(encoding="utf-8")
+        for target in _links(txt):
+            if "../../.." in target:
+                cross_links.append(md.relative_to(HERE).as_posix() + " -> " + target)
+    check("plugins/ holds no cross-plugin ../../../ relative links that break independent plugin installs",
+          not cross_links, "; ".join(cross_links))
+    oversized = [
+        f"{p.relative_to(HERE).as_posix()} ({p.stat().st_size} B)"
+        for p in sorted(list((HERE / "plugins").glob("*/skills/*/SKILL.md"))
+                        + [HERE / "plugins" / "hail" / "skills" / "install-hail" / "INSTALL.de.md"])
+        if p.stat().st_size >= 24_000
+    ]
+    check("every SKILL.md and install-hail INSTALL.de.md stays under 24,000 bytes (strict validator budget)",
+          not oversized, "; ".join(oversized))
     return results
 
 

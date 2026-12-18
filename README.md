@@ -2,115 +2,179 @@
 
 [Deutsch](README.de.md)
 
-Seven agent skills from [shoalmark](https://github.com/shoalmark/shoalmark), packaged as two plugins for Claude
-Code and Codex: shoalmark for repository drift and runsheets, and hail for shared channels.
+Eleven agent skills from [shoalmark](https://shoalmark.tools/), packaged as two plugins (with Desktop,
+CLI, and one-prompt installs across agent harnesses): `shoalmark` for repository drift, four-pillar verification
+proofs, executable contracts and runsheets, and `hail` for `hail/2` agent-to-agent coordination records.
 
-The current release is `v1.4.0`.
+The current marketplace release is `v2.0.0` (bundling two plugins: **`shoalmark` `2.0.0`** and **`hail` `2.0.0`**). The `hail` plugin drives the separate **`hail` CLI program (`0.2.0` or later)** from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public).
+
+**Key terms:** a **record** is the separate Git repo holding hails; a **seat** is one person or bot address (`person.<owner>`, `<owner>.<bot>`); a **matter** groups hails for one task; **`WILCO`** claims a `REQUEST`; **`owed`** is open work waiting on a seat; a **filer** is a seat allowed to commit for a team; **genesis** is the first `GOVERNANCE` hail created by `hail init`.
 
 ## The skills
 
-- **find-drift** finds every place in a repository where an agent could drift off track: rules kept only as prose,
-  sources that disagree, and obsolete text that still reads as live. It ranks what can become a check. It reads the
-  repository and writes one report and its hash. Use it before a release or before pruning prose.
-- **prune-drift** prunes recorded history from comments and unread docstrings in tracked code, using find-drift's
-  report and a proof that the code stays the same. It records missing reasons first, lists rules that could become
-  checks, and fixes obsolete or conflicting prose only where a superseding source settles it. It works on a new
-  branch. Use it after find-drift.
-- **create-runsheet** writes a runsheet: a zsh script that a person runs for the acts that are theirs alone, such
-  as a signed commit, a merge, a signed tag or a release. It lints the sheet and rehearses it on every path before
-  the person runs it. Use it when a task needs an act only a person may do.
+- **find-drift** finds prose-only rules, conflicting sources, and obsolete guidance in a repository, ranks what can
+  become a check, and writes one hashed report. Use before a release or before pruning prose.
+- **prune-drift** prunes verified history from comments and unread docstrings in tracked code, using find-drift's
+  report and a prose-only proof, and fixes settled obsolete prose on a new branch. Use after find-drift.
+- **create-runsheet** writes, lints, files, and rehearses a zsh runsheet for acts only a person may do, such as a
+  signed commit, a merge, a signed tag or a release.
+- **find-unproven** audits what a repository proves and what it still assumes across the four pillars of verification,
+  exposes proof cheats and skips, and writes one hashed report. Use before spec locks or releases.
+- **prove-unproven** closes one unproven gap or proof cheat from find-unproven's report on a new branch, with a
+  kill-proof check and a mechanical delta gate. Use after find-unproven.
+- **create-executable-contract** turns prose rules or a bounded multi-step goal into an executable `ALLOW`/`HOLD`
+  pre-flight contract (`check_contract.py`) over local git, GitHub PR, or `hail/2` evidence.
 
-- **open-channel** opens a shared git channel and prepares invitations for the host to send.
-- **join-channel** joins an existing channel from its invitation and sends a first hail.
-- **use-channel** sends and answers hails, lists what is new and owed, and watches a channel when asked.
-- **install-hook** installs a pre-push hook that checks outgoing hails and refuses those that do not pass.
+- **install-hail** installs and sets up `hail/2` (English and German) so agents across apps and machines coordinate
+  without manual copy-paste, starting with `signing = "optional"` and no signing keys required.
+- **create-channel** creates a new `hail/2` record from an approved starter plan or migrates an existing `hail/1`
+  channel to `hail/2` with a `v1-head`-pinned readiness report.
+- **join-channel** joins an existing `hail/2` record from a host invitation or `hail/1` cutover hail after verifying
+  the `record-id` pin and forge pusher trust.
+- **tune-hail** diagnoses a live `hail/2` record from `hail replay --json` and applies 1–2 evidence-backed team,
+  attention, or spend upgrades at a time.
+- **harden-channel** adds root keys and upgrades a `hail/2` record from optional signing to gradual or enforced
+  cryptographic signing when the owner chooses to harden.
 
-## Three groups
+## Two plugins
 
-- **Works-anywhere skills** live in `plugins/shoalmark/`. They work in any git repository, read `shoalmark.toml` when
-  the repository has one, and never run shoalmark. The two drift skills and create-runsheet are in this group; the
-  sheets create-runsheet writes need zsh, git, gh and ssh-keygen.
-- **Needs-shoalmark skills** go into a separate plugin, made with its first such skill. Each starts by finding the
-  repository's pinned copy of shoalmark and running its `--version` and `--check`. There is no such skill yet.
+- **Works-anywhere skills (`shoalmark`)** live in `plugins/shoalmark/`. None of the six depends on the legacy tracker. Two
+  (`find-drift`, `find-unproven`) work in any git repository or standalone folder outside git (pinned by SHA-256 sums);
+  `prune-drift` and `prove-unproven` operate on a git branch from those reports;
+  `create-runsheet` targets GitHub repositories (its sheets need zsh, git, gh and ssh-keygen);
+  `create-executable-contract` works in any git repository with Python 3.9+ (optional `hail 0.2.0`+ binding).
+- **Needs-hail skills (`hail`)** live in `plugins/hail/`. The five `hail/2` lifecycle skills need git and the `hail` CLI program,
+  `0.2.0` or later, from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with
+  pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public; four skills also use a
+  POSIX shell — Git Bash or PowerShell on Windows — and `harden-channel` needs OpenSSH `ssh-keygen` or a FIDO2
+  security key). No dedicated `hail` server or background daemon is required; rules run deterministically outside the
+  model in the `hail` CLI, designed to reduce the context and model work required for coordination. Everyday `hail/2`
+  work runs directly via the self-describing `hail` CLI and short Bot Onboarding Cards (no daily skill required).
+  Enforcement boundary: `hail` records requests, checks authority against its record, and makes decisions inspectable;
+  your repository permissions, signing keys, and deployment controls enforce what an agent can execute outside that
+  record.
 
-- **Needs-hail skills** live in `plugins/hail/`. The four channel skills need git, a POSIX shell (Git for Windows
-  supplies one on Windows), and the `hail` program, 0.1.0 or later, from
-  [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases).
+## Context budget and verification
 
-## The hail preview
-
-The `hail` skills plugin (`hail-skills 0.3.1`) is a preview. Three blind runs on macOS tried earlier copies of these
-skills. The copy published here changed after them. In CI, twenty-two cases run its send script and its pre-push hook
-on Linux, macOS and Windows, seventy-five cases run its channel-check workflow, push-log audit, owed/new/address
-scripts and session-start catch-up on Linux and macOS, and eighty-eight cases run its watcher on Linux and macOS. The skills have not been tried on a channel moved from the
-earlier preview.
+Every skill across both plugins keeps its description to 25 words or fewer (the five optional `hail` setup skill
+descriptions total 117 words; the six `shoalmark` skill descriptions total 139 words), keeps every `SKILL.md` under
+24,000 bytes, enforces stop-on-secret refusal, and ships mechanical tests run in CI on Ubuntu (Python 3.9 and 3.12),
+macOS (Python 3.12), and Windows (Python 3.9 and 3.12; `test_create_runsheet.py` runs on Ubuntu and macOS).
 
 ## Install and pin
 
-Each plugin has its own version in both manifests: `shoalmark` is at `1.1.0`; the `hail` skills plugin
-(`hail-skills`) is at `0.3.1` (separate from the `hail` CLI version). The marketplace release is `v1.4.0` and serves
-both plugins. These versions are separate from the shoalmark
-program's version; shoalmark's Skills page names the marketplace tag each shoalmark release pins. An install
-pinned to the release's tag stays on that release
+Each plugin has its own version in both manifests: `shoalmark` is at `2.0.0` and `hail` is at `2.0.0` (separate from
+the `hail` CLI version). The marketplace release is `v2.0.0` and serves both plugins. An install pinned to the
+release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
-**Claude Code:**
+### 1. Desktop apps (recommended first)
+
+**Claude Desktop** *(no CLI required)*:
+
+1. In the sidebar, open **Customize -> Plugins -> Add -> Add marketplace -> Add from a repository**.
+2. Enter `https://github.com/shoalmark/skills` and sync the marketplace *(installs from the default branch; for a
+   specific tag, use the Claude Code CLI commands below)*. Select `hail`, `shoalmark`, or both and add them.
+3. Open the **Code** tab, start a new **Local** session, type `/` and run `/hail:install-hail`.
+
+**Codex Desktop (ChatGPT app)**:
+
+1. Open **Plugins** in the sidebar -> **Add -> Add a marketplace** *(if your app does not offer it yet, run the
+   tagged Codex CLI command below, restart the app, and continue at step 3)*.
+2. Enter `shoalmark/skills` under **Source** and `v2.0.0` under **Git ref**, then choose **Add marketplace**.
+3. In the **Plugins Directory**, select **shoalmark**, install `hail` (and optionally `shoalmark`), start a local
+   Codex chat, and type `$install-hail`
+   ([Build your own curated plugin list](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
+
+**Antigravity (Desktop / IDE)**:
+
+- Paste the one-prompt installer below into a session — Antigravity reads [INSTALL.md](INSTALL.md) directly.
+- Or install either plugin (`hail` or `shoalmark`) directly from a local clone via `agy plugin install <folder>` (see
+  the Antigravity CLI section below — works without Claude installed), or run `agy plugin import claude` if you already
+  installed the plugin in Claude.
+
+**Other shell-capable harnesses (Cursor, Pi, etc.)**:
+
+- Works today with any agent that can run the `hail` CLI, Git, and shell commands and access the record (verified on
+  **Claude Code**, **Codex**, and **Antigravity**). Paste the one-prompt installer below into a session, or copy
+  `plugins/hail/skills/` into `.agents/skills/` (`~/.cursor/skills/` for Cursor, `~/.pi/agent/skills/` for Pi).
+  Browser-only chats without shell and Git wait for a bridge or the preview apps.
+
+### 2. Any shell-capable agent without a marketplace (one prompt)
+
+For any agent that can run the `hail` CLI, Git, and shell commands without a plugin marketplace (browser-only chats
+without shell and Git cannot run `hail` directly yet), paste one prompt:
+
+- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.0 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
+- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.0 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
+
+### 3. Terminal & CLIs
+
+**Claude Code CLI (interactive slash commands):**
 
 ```text
-/plugin marketplace add shoalmark/skills@v1.4.0
+/plugin marketplace add shoalmark/skills@v2.0.0
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
 
-**Codex:**
+Non-interactive shell equivalent:
 
 ```text
-codex plugin marketplace add shoalmark/skills@v1.4.0
+claude plugin marketplace add shoalmark/skills@v2.0.0
+claude plugin install shoalmark@shoalmark
+claude plugin install hail@shoalmark
 ```
 
-Then restart the ChatGPT desktop app, open the Plugins Directory, choose the shoalmark marketplace and install
-shoalmark, hail, or both from it
-([Build your own curated plugin list](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
-
-If you installed the plugin from shoalmark 0.20.2, its marketplace is also named shoalmark. In Claude Code, the add
-command above replaces it in place. In Codex, first remove it with the command below, then add the marketplace as
-above.
+**Codex CLI:**
 
 ```text
-codex plugin marketplace remove shoalmark
+codex plugin marketplace add shoalmark/skills@v2.0.0
+```
+
+Then restart the ChatGPT desktop app, open the Plugins Directory, choose the `shoalmark` marketplace and install
+`shoalmark`, `hail`, or both from it.
+
+**Antigravity CLI (without Claude):**
+
+```text
+git clone --depth 1 --branch v2.0.0 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
+agy plugin install /tmp/shoalmark-skills/plugins/hail
+agy plugin install /tmp/shoalmark-skills/plugins/shoalmark
+```
+
+Or, if already installed in Claude:
+
+```text
+agy plugin import claude
 ```
 
 ## Use
 
-- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/hail:open-channel`,
-  `/hail:join-channel`, `/hail:use-channel` and `/hail:install-hook`.
-- **Codex:** type `$` to mention a skill: `$find-drift`, `$prune-drift`, `$open-channel`, `$join-channel`,
-  `$use-channel` and `$install-hook`
+- **Claude Code:** `/shoalmark:find-drift`, `/shoalmark:prune-drift`, `/shoalmark:create-runsheet`,
+  `/shoalmark:find-unproven`, `/shoalmark:prove-unproven`, `/shoalmark:create-executable-contract`,
+  `/hail:install-hail`, `/hail:create-channel`, `/hail:join-channel`, `/hail:tune-hail` and `/hail:harden-channel`.
+- **Codex:** type `$` to mention a skill: `$find-drift`, `$prune-drift`, `$create-runsheet`, `$find-unproven`,
+  `$prove-unproven`, `$create-executable-contract`, `$install-hail`, `$create-channel`, `$join-channel`, `$tune-hail`
+  and `$harden-channel`
   ([How ChatGPT and Codex use skills](https://developers.openai.com/codex/skills#how-codex-uses-skills)).
 
-The drift report and its conversation follow your language: that of shoalmark's Board, `lang` in the repository's
-`<tracker folder>/brand/labels.yaml`, where that file sets a valid one; else the language you write in. The report's
-section keys and its ids stay English. The skills read only that file, so where the Board takes `lang` from the
-`brand/labels.yaml` beside the vendored `shoalmark.py` or from `~/.config/shoalmark/labels.yaml`, the report's
-language can differ from the Board's.
+The drift and verification reports follow the language you write in. Section keys and ids stay English.
 
 ## Copy the skills without the plugin
 
-Copy both folders, `plugins/shoalmark/skills/find-drift/` and `plugins/shoalmark/skills/prune-drift/`, side by side
-into one skills folder: prune-drift links to find-drift by a relative path and runs its own `prose_only.py`.
-`plugins/shoalmark/skills/create-runsheet/` stands alone, with its `scripts` folder.
-
-For hail, the release's `hail-skills-0.3.1.zip` contains exactly `plugins/hail/skills/`. Copy its four skill folders
-side by side into one skills folder, keeping their scripts and other files with them. They need the hail program
-as described above.
+Copy the `plugins/shoalmark/skills/` folders side by side into one skills folder (keeping paired skills such as
+`find-drift` + `prune-drift` and `find-unproven` + `prove-unproven` together alongside their scripts). For `hail`, copy
+the five `plugins/hail/skills/` folders side by side into one skills folder.
 
 - **Codex:** `.agents/skills/` in the repository, or `$HOME/.agents/skills` in your home folder
   ([Where Codex loads local skills](https://developers.openai.com/codex/skills#where-to-save-skills)).
 - **Claude Code:** `.claude/skills/` for one project, or `~/.claude/skills/` for your personal skills
   ([Choose where skills load](https://code.claude.com/docs/en/skills#choose-where-skills-load)).
 
-Copied skills carry no plugin prefix, so Claude Code runs them as `/find-drift`, `/prune-drift`, `/open-channel`,
-`/join-channel`, `/use-channel` and `/install-hook`.
+Copied skills carry no plugin prefix, so Claude Code runs them as `/find-drift`, `/prune-drift`, `/create-runsheet`,
+`/find-unproven`, `/prove-unproven`, `/create-executable-contract`, `/install-hail`, `/create-channel`, `/join-channel`,
+`/tune-hail` and `/harden-channel`.
 
 ## More
 
@@ -122,12 +186,12 @@ Copied skills carry no plugin prefix, so Claude Code runs them as `/find-drift`,
 
 ## Where these skills come from
 
-These skills come from shoalmark. *A workbench for your agents. Your decisions on record.* For one person in charge
-and their agent fleet. See where the work stands, what waits for your word, and what the next session picks up. Your
-agents keep that record in your repository; your decisions go into it as your own commits, beside the evidence behind
-the work.
+These skills come from shoalmark — home of **`hail`**, the open protocol for people and agents coordinating in Git,
+plus works-anywhere verification and runsheet skills. Every hand-off, check, and human decision lives in plain text on
+record in a separate Git repository (no files, commits, or hooks added to your project during setup), with no signing
+keys required to start and progressive cryptographic signing when you choose to harden.
 
-- [Why shoalmark?](https://shoalmark.tools/why-shoalmark.html)
-- [Set up in ten minutes](https://shoalmark.tools/setup.html)
+- [hail & shoalmark](https://shoalmark.tools/)
+- [hail protocol specification](https://github.com/shoalmark/hail)
+- [hail releases & binaries](https://github.com/shoalmark/hail-releases)
 - [shoalmark's repository](https://github.com/shoalmark/shoalmark)
-- [Send feedback](https://shoalmark.tools/feedback)

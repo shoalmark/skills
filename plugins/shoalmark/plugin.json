@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "shoalmark",
-  "version": "1.1.0",
-  "description": "Skills that find repository rules held only as prose, conflicting sources and obsolete guidance, and write runsheets for the acts only a person may do.",
+  "version": "2.0.0",
+  "description": "Works-anywhere skills for drift audits, prose-only pruning, four-pillar verification proofs, executable contracts, and human runsheets.",
   "author": {
     "name": "the shoalmark authors"
   },

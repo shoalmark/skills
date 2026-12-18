@@ -1,39 +1,39 @@
 ---
 name: prune-drift
-description: "Prune recorded history from comments and unread docstrings in tracked code, using find-drift's report and a proof that code stays the same. Record missing reasons first, list rules that could become checks, and fix obsolete or conflicting prose only where a superseding source settles it. Work on a new branch; write the actions, proof and limits to the tracker folder's evidence/drift/. Use after find-drift or when asked to prune prose."
-compatibility: "Any git repository. Uses shoalmark.toml when present; never runs shoalmark."
+description: "Prune verified history from code comments and unread docstrings using a fresh find-drift report and prose-only proof, and fix settled prose. Use after find-drift."
+compatibility: "Any git repository."
 ---
 
 # Prune drift
 
-Write the report's prose, and talk with the person, in their language: `lang` in this repository's
-`<tracker folder>/brand/labels.yaml`, read from no other place, where its value fully matches
-`[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*`; where there is no such file, line or value, the language the person writes in;
-section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift` stay as written.
+Write the report's prose, and talk with the person, in the language the person writes in; section keys, ids, file
+names, front-matter keys, `find-drift` and `prune-drift` stay as written.
 
-1. Snapshot: take [find-drift](../find-drift/SKILL.md)'s step 1 in full, including its clean-tree check, tracker
-   folder and destination rules, and limits for parts not checked out. Create a new branch from HEAD; never work
-   on the default branch. Apply owner-only path restrictions to every step: write out their fixes for the owner.
-2. Report: read the newest find-drift report under `<tracker folder>/evidence/drift/` whose `<file>.sha256` matches
+1. Snapshot: take [find-drift](../find-drift/SKILL.md)'s step 1 in full, including its clean-tree check, output
+   destination rules, and limits for parts not checked out. This skill requires a git repository (for its
+   branch, freshness diff, and commit proof) and does not run on a standalone folder outside git. Create a new branch
+   from HEAD; never work on the default branch. Apply owner-only path restrictions to every step: write out their fixes
+   for the owner.
+2. Report: read the newest find-drift report in the agreed output folder whose `<file>.sha256` matches
    its bytes. Check freshness with `git diff --quiet <snapshot> HEAD -- <its sources>`, both from its
    `## snapshot`: no listed source may have changed. Try reports newest first; if none is fresh, run find-drift in
    full first. Keep its snapshot and source hashes from `## snapshot` and its limits from `## limits`; a scoped
    report cannot replace a full report.
 3. Sort every comment and docstring in tracked code that can be parsed, one row per part, with its `file:line`
    and the sha256 of its exact text. Name unparseable code as a limit. Use four classes: **history** (who decided,
-   which review, when; cite the git, tracker or commit reference already holding it); **history not yet in the
+   which review, when; cite the git commit, PR, issue, or review reference already holding it); **history not yet in the
    record** (a reason only this prose holds); **a rule** (something the code must keep); **keep** (an external
    quirk the code works around, or the reason a security refusal exists). Text that only states what code does
    is a rule where code must keep it, else keep; there is no fifth class.
 4. Where two seats are available, each sorts separately with these same instructions, then checks the other's
    rows. Consolidate only history both agree on. A conflict keeps the text: history against a rule or keep stays;
    keep against a rule stays as prose. One seat alone deletes only history with a cited, checked reference:
-   the commit is an ancestor of HEAD, or the tracker or review exists. Record the check on the row.
-5. Record first: put each agreed reason not yet in the record in the tracker it concerns, or in a commit message,
+   the commit is an ancestor of HEAD, or the PR, issue, or review exists. Record the check on the row.
+5. Record first: put each agreed reason not yet in the record in a commit message or architecture/design doc,
    with its `file:line`. Commit that record on its own before deleting anything; cite the commit on its row.
 6. Deletion: stage only the agreed history and the parts recorded in step 5, by file name. Use `git write-tree`
    and `git commit-tree <tree> -p HEAD` to make a temporary commit object of that tree. Run
-   `python3 -I <this skill folder>/prose_only.py HEAD <temporary-commit>`; put its full output in the body of
+   `python3 -B -I <this skill folder>/prose_only.py HEAD <temporary-commit>` (always pass `-B` so zero `__pycache__` files are written into the target repository); put its full output in the body of
    one deletion commit with that same tree, removing nothing else. The proof covers
    ordinary comments always, and docstrings only where nothing reads them. Directive comments are not prose;
    a module's bare `__doc__` blocks its module docstring, and `.__doc__`, `getdoc`, `doctest` or `docopt` readers
@@ -50,17 +50,19 @@ section keys, ids, file names, front-matter keys, `find-drift` and `prune-drift`
    person instead. Fix a disagreement only where one side cites a later ruling. Name every other disagreement for
    the person. Never remove a live rule or keep part. Never edit an owner-only path; write its exact proposed fix
    for the owner.
-9. Report: write `<tracker folder>/evidence/drift/<date>-<short sha>-prune.md`, with date as `YYYY-MM-DD` and sha
-   from the starting snapshot, or the agreed destination without a tracker folder. Include the sort (one row per
+9. Report: write `<output folder>/drift-<date>-<short sha>-prune.md`, with date as `YYYY-MM-DD` and sha
+   from the starting snapshot, at the agreed output destination outside the repository (never into the repository
+   unasked). Include the sort (one row per
    part), each action and its commit, the proof's output, candidate conversions, what needs a look and why, and
-   limits. Write its sha256 to `<file>.sha256` beside it, never inside it.
+   limits. Write its sha256 to `<file>.sha256` beside it in standard `shasum -a 256` format (`<64-hex>  <filename>`), never inside it.
 10. Never delete a rule, a keep part or history on one seat's unsupported word; push, merge or rewrite history;
     run a test suite, a browser or the repository's own gates; use the network; print a secret; or open a record
     on a security subject. The proof replaces a run; CI runs the suites. Stop when you meet a secret (a credential,
     key or token) or find a security weakness no record already names: write nothing about it, name only the
     class left out as a limit, and tell the person. A gap the repository already documents between a rule and
     its enforcement is not a stop.
-11. Close: in your last message, not only in the report, list for the person each disagreement and each proposed
-    fix that needs their decision, by id with one line, and ask whether to file them as asks. Name the repository's
-    own verification, its test suites and CI, and ask whether to run them before anything merges. This skill runs
-    none of them; the person's yes starts that run as a separate task.
+11. Close: in your last message, not only in the report, lead with a one-line summary of what changed and what stayed
+    untouched, list for the person each disagreement and each proposed fix that needs their decision, by id with one
+    line, and ask whether to track them as issues or fix them in a follow-up commit. Name the repository's own
+    verification, its test suites and CI, and ask whether to run them before anything merges. This skill runs none of
+    them; the person's yes starts that run as a separate task.
