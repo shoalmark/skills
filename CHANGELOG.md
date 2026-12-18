@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0 — 2026-12-18
+
+### shoalmark 2.0.0
+
+- Consolidated all six works-anywhere skills to one unified bar (`<= 25`-word skill descriptions, stop-on-secret
+  refusal across every skill, mechanical handoff digests, Python 3.9+ cross-platform scripts, and anti-vacuity test
+  coverage): `find-drift`, `prune-drift`, `create-runsheet`, `find-unproven`, `prove-unproven`, and
+  `create-executable-contract`.
+- Added `find-unproven` (`scan_pillars.py`) and `prove-unproven` (`check_delta.py`) from the four-pillars verification
+  work, alongside `test_find_unproven.py` and `test_prove_unproven.py`.
+- Added `create-executable-contract` (`scripts/check_contract.py`) with pluggable `local`, `github`, and `hail`
+  evidence adapters, fail-closed `--contract-sha256` pinning (with `contract_pinned` reported in every JSON result),
+  Python 3.9+ stdlib TOML fallback, and 51 adversarial self-test invariants (`test_executable_contract.py`).
+- Tightened `find-drift` (standalone non-git folder grace path, plain-English close summary, 24-word description),
+  `prune-drift` (plain-English close summary, 24-word description), and `create-runsheet` (23-word description,
+  stop-on-secret refusal).
+- Added `test_drift_anti_vacuity.py` proving `find-drift`, `prune-drift`, `find-unproven`, and `prove-unproven`
+  fixtures and scripts end-to-end.
+
+### hail 2.0.0
+
+- Replaced the four `hail/1` preview skills with five lean `hail/2` lifecycle skills (`install-hail` EN + DE,
+  `create-channel` + external `channel-check.yml`, `join-channel`, `tune-hail`, and `harden-channel`; `use-channel`
+  dropped in favor of the self-describing `hail` CLI and self-contained Bot Onboarding Cards). Keep `hail 0.3.1`
+  (`v1.4.0`) installed until any active `hail/1` channel has broadcast its final cutover hail.
+- Kept the five optional `hail` setup skill descriptions to 117 words total (`<= 25` words per skill), kept every
+  `SKILL.md` under 24,000 bytes (`install-hail` templates moved to `REFERENCE.md` / `REFERENCE.de.md`), enforced
+  `.sha256` handoff sidecars, clean-tree checks before `GOVERNANCE` updates, stop-on-secret refusal across all five
+  skills, and EN/DE structural parity on `install-hail` (`test_hail_skills.py`).
+- Pinned `install-hail` (EN + DE) and `create-channel/channel-check.yml` to public `hail-v0.2.0` (`SHA256SUMS`
+  `ee107be3893a463851926223477c9f4a182f7f69b9ca1bb4bbd4036be27b37fd`; `hail-v0.2.0-linux-amd64.tar.gz`
+  `b06febfe7d456a331c68aa84543701b0692e3dca9c1ff8113ae62bbda6ee6c92`; wire format `hail/2-draft`), and added
+  Desktop-first install guides (`README.md` / `README.de.md`) plus root `INSTALL.md` / `INSTALL.de.md` one-prompt
+  entrypoints.
+
 ## 1.4.0 — 2026-12-12
 
 ### shoalmark 1.1.0

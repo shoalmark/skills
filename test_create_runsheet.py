@@ -309,6 +309,8 @@ def run_cases(results):
         code, out = lint(path, "--gh", str(fake))
         check("lint --gh refuses a flag that gh's own --help does not list", code == 1 and "has no --squash-it" in out
               and "has no --merge" not in out, out.strip())
+        code, out = lint(EXAMPLE, "--gh", "")
+        check("C4: lint --gh refuses an empty path with exit 2", code == 2 and "--gh" in out, out.strip())
 
         # The example is the skeleton with its values filled: the common part is the skeleton's, byte for byte.
         skeleton, example = SKELETON.read_text(), EXAMPLE.read_text()
@@ -619,6 +621,14 @@ def run_cases(results):
         check("rehearsal: a check named twice in CHECKS is refused by the kit, and nothing runs",
               code == 1 and "rehearse: CHECKS names ci (ubuntu) twice" in lines
               and "FAIL  a check named twice: the scenario could not be set up" in lines, " | ".join(lines[-4:]))
+
+        # C5: a single-check sheet under checks-missing emits a non-empty fallback check name and stops cleanly.
+        single = ['CHECKS=("ci (ubuntu)" "ci (macos)")', 'CHECKS=("ci (ubuntu)")']
+        code, lines, folder = rehearse(EXAMPLE, fixture.plan("single-missing", ["one required check missing|checks-missing|yyy:STOP"], single))
+        mine = [x for x in lines if x[6:].startswith("one required check missing, run 1:")]
+        check("C5: rehearsal: single-check checks-missing emits fallback check and stops before merge",
+              code == 0 and len(mine) == 1 and "STOP: the required check ci (ubuntu) of pull request 1 did not pass" in mine[0],
+              " | ".join(mine or lines[-4:]))
     finally:
         shutil.rmtree(str(root), ignore_errors=True)
     return results

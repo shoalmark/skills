@@ -1,0 +1,73 @@
+# External forge workflow template for a hail/2 record.
+# IMPORTANT: Keep this file OUTSIDE the hail/2 record repository (e.g. in a
+# separate CI repository or org workflow ruleset). A hail/2 record branch permits
+# only hail.toml, .gitattributes, profiles/, and events/.
+# Prefer `hail init --workflow-out <path>` (hail 0.2.0+).
+name: hail-2-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      record_repo:
+        description: "owner/repo of the hail/2 record to verify"
+        required: true
+      base_sha:
+        description: "base commit SHA (optional)"
+        required: false
+        default: ""
+      head_sha:
+        description: "head commit SHA (default: HEAD)"
+        required: false
+        default: "HEAD"
+      actor:
+        description: "forge pusher login (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to hail-v0.2.0 (SHA256SUMS ee107be3893a463851926223477c9f4a182f7f69b9ca1bb4bbd4036be27b37fd).
+  HAIL_VERSION: "0.2.0"
+  HAIL_SHA256: "b06febfe7d456a331c68aa84543701b0692e3dca9c1ff8113ae62bbda6ee6c92"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.record_repo }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install SHA-256-verified hail CLI
+        run: |
+          if [ -z "$HAIL_VERSION" ] || ! printf '%s' "$HAIL_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "ERROR: Pin HAIL_VERSION and a 64-hex HAIL_SHA256 to a released hail >= 0.2.0 archive before enabling this workflow." >&2
+            exit 2
+          fi
+          ARCHIVE="hail-v${HAIL_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL "https://github.com/shoalmark/hail-releases/releases/download/hail-v${HAIL_VERSION}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+          echo "${HAIL_SHA256}  /tmp/${ARCHIVE}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/hail-bin"
+          tar -xzf "/tmp/${ARCHIVE}" -C "$RUNNER_TEMP/hail-bin" hail
+          echo "$RUNNER_TEMP/hail-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/hail-bin/hail" --version
+
+      - name: Check hail/2 record and filing
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          ACTOR: ${{ inputs.actor }}
+        run: |
+          # --head alone checks hails/replay; --base + --head enforces h-record-tree (filing-places) and h-filing (filing-reads).
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            hail check --repo . --base "$BASE_SHA" --head "$HEAD_SHA"
+            if [ -n "$ACTOR" ]; then
+              hail check-push --actor "github:${ACTOR}" --base "$BASE_SHA" --head "$HEAD_SHA" --repo .
+            fi
+          else
+            hail check --repo . --head "$HEAD_SHA"
+          fi

@@ -39,7 +39,10 @@ case "$1 ${2:-}" in
     (( asked > 2 )) || { print "no checks reported"; exit 1; }
   fi
   names=("${(@f)$(cat "$GHR/checks.txt" 2>/dev/null)}"); [ -n "${names[1]:-}" ] || names=("ci (ubuntu)" "ci (macos)")
-  [ -e "$GHR/checks-missing" ] && names=("${(@)names[1,-2]}")
+  if [ -e "$GHR/checks-missing" ]; then
+    names=("${(@)names[1,-2]}")
+    [ -n "${names[1]:-}" ] || names=("other check")
+  fi
   bad=0
   if [ -e "$GHR/checks-skipping" ]; then
     if opt --json >/dev/null; then printf 'a skipped check\tskipping\n'; else printf 'a skipped check\tskipping\t0\t\t\n'; fi

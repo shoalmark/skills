@@ -1,6 +1,6 @@
 ---
 name: create-runsheet
-description: "Write a runsheet for a matter: a zsh script that a person runs for the acts that are theirs alone — a signed commit, a push only they may make, a merge, a signed tag, a release, a ruleset lifted and restored. The argument is the matter: an id, a path to the record of an order or a hand-back, or a phrase of the outcome. Finds the person's word that allows the acts, reads the repository's live rules from the forge, writes the sheet from the skeleton, lints it, commits it with its inputs by their sums, rehearses it on every path on that commit, pushes that commit, and gives the person one line to run. Use when a task needs an act only a person may do, or when asked to create a runsheet."
+description: "Write, lint, file, and rehearse a zsh runsheet for acts only a person may do, such as signed commits, merges, tags, or releases."
 compatibility: "Any git repository on GitHub. The sheets it writes need zsh, git, gh and ssh-keygen on the person's machine; never runs shoalmark."
 ---
 
@@ -27,8 +27,8 @@ the repository and the keys are values the sheet names at its top.
 
 1. **The matter.** Read what the argument names: the record of the order or the hand-back it points to, or the
    outcome it describes. Name the change, the repository and the end state the person will see.
-2. **The person's word.** Find the person's own word that allows these acts, and where it is kept. Where there is
-   none, stop and ask; a sheet without a word is not written. Quote the word in the sheet's head and name where it
+2. **The person's word and prerequisites.** Find the person's own word that allows these acts, and where it is kept. Where there is
+   none — or where the target project is a local-only repository with no GitHub remote, no `gh` CLI, no signing key, or no agreed records repository — stop right here and ask the person; never write a sheet without their word and never fabricate a local stand-in records repository to work around missing prerequisites. Quote the word in the sheet's head and name where it
    is.
 3. **The acts that are the person's alone.** List each, and why you cannot do it yourself: a key only they hold, a
    rule that lets only them push or merge or tag, a release only they publish.
@@ -82,7 +82,7 @@ the repository and the keys are values the sheet names at its top.
    sheet did not make is seen and refused.
    `<scripts>/example-RUNSHEET.zsh` lands a filed change as the person's signed commit through a pull request, then
    tags and releases it; take its steps where they fit.
-8. **Lint it:** `python3 -I <scripts>/lint-runsheet.py <sheet> --gh "$(command -v gh)"`. It refuses each trap the
+8. **Lint it:** `python3 -B -I <scripts>/lint-runsheet.py <sheet> --gh "$(command -v gh)"`. It refuses each trap the
    earlier sheets met, and checks every flag the sheet gives gh against gh's own `--help`. Write the sheet again until
    it prints no finding.
 9. **File it, not yet pushed:** commit the sheet's folder with its inputs, in one commit, in your clone of the records.
@@ -189,3 +189,4 @@ the repository and the keys are values the sheet names at its top.
 - Never run the sheet yourself against the person's forge, and never act for them where an act is theirs.
 - Never hand over a sheet that was not linted and rehearsed in its final form.
 - Never write a key, a token or a person's private data into a sheet or its folder.
+- Stop when you meet a secret (a credential, key, or token) or an undocumented security weakness: write nothing about it into a sheet or its folder, name only the omitted class as a limit, and tell the person directly.
