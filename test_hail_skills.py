@@ -448,6 +448,38 @@ def run_checks(results=None):
           and "--record" not in wf
           and "--repo ." in wf)
 
+    ref_en = (HAIL / "install-hail" / "REFERENCE.md").read_text(encoding="utf-8")
+    ref_de = (HAIL / "install-hail" / "REFERENCE.de.md").read_text(encoding="utf-8")
+    changelog = (HERE / "CHANGELOG.md").read_text(encoding="utf-8")
+    check("Bot Onboarding Cards (EN+DE) encode minimal continuity (--wait --limit 15 -> pull --ff-only -> crash-safe owed, 30s-to-5m backoff, timeout exit 1, fetch exit >= 2, no-duplicate offline send + pull --rebase && push recovery, single watcher) with no --limit 1 timeout hazard or internal tracking labels",
+          all(
+              "git -C <dir> pull --ff-only" in doc
+              and "--wait --limit 15" in doc
+              and "30s" in doc and "5m" in doc
+              and "owed" in doc
+              and doc.index("--wait --limit 15") < doc.index("`owed`")
+              and "ls-remote origin" in doc
+              and "status -sb" in doc
+              and "git -C <dir> pull --rebase && git -C <dir> push" in doc
+              and "--session" in doc
+              and ">= 2" in doc
+              for doc in (ref_en, ref_de)
+          )
+          and all(
+              "git -C <dir> pull --ff-only" in doc
+              and "owed" in doc
+              and "--session" in doc
+              for doc in (en, de)
+          )
+          and all(
+              not re.search(r"--wait\s+--limit\s+1\b", doc)
+              and "~30s" not in doc
+              and "Principle #" not in doc
+              for doc in (en, de, ref_en, ref_de, jc, th, changelog)
+          )
+          and "duplicate watchers" in ref_en.lower()
+          and "doppelte watcher" in ref_de.lower())
+
     return results
 
 
