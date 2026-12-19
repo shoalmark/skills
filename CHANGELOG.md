@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.1 — 2026-12-19
+
+### shoalmark 2.0.0
+
+- Unchanged from `v2.0.0`.
+
+### hail 2.0.1
+
+- Closed continuous multi-exchange hand-off and connectivity gaps verified against `hail 0.2.0`:
+  - Added upfront work-discovery guidance across all three operating modes (`hail next --wait` for
+    background-capable shell agents, and `hail next --wait --limit 15` + `git pull --ff-only` + crash-safe `owed`
+    check via `hail next` for scheduled/VPS and interactive desktop/IDE agents; offline work remains queued in Git).
+  - Made `git -C <dir> pull --ff-only` mandatory immediately after every `hail next --wait` wake (exit `0`) before
+    reading incoming hail files or running `hail send`, because `--wait` fetches without advancing local `HEAD`.
+  - Required matching `--session <label>` on `hail next --wait` and `hail send`, documented `--wait`'s 30s-to-5m
+    backoff cadence (`--limit` omitted or `>= 120`), added exit `1` timeout auto-resume, bounded-backoff retry +
+    `git -C <dir> ls-remote origin` on persistent exit `>= 2` fetch errors, interruption recovery via plain `hail next`,
+    warned never to re-run `hail send` for the same text if an offline send left a local commit (once online, run
+    `git -C <dir> pull --rebase && git -C <dir> push` with hook active; stop and alert Owner only if rebase or push
+    fails), noted `PATH` order for the pre-push hook, and enforced strict single-watcher discipline across
+    `install-hail` (EN+DE), `join-channel`, `create-channel`, and `tune-hail`.
+
 ## 2.0.0 — 2026-12-18
 
 ### shoalmark 2.0.0

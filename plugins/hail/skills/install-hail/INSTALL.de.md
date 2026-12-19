@@ -14,18 +14,30 @@ Lies diesen Text ganz, bevor du startest; lies [REFERENCE.de.md](REFERENCE.de.md
 - **Getrennter Record:** `hail/2` lebt in einem eigenen Git-Repository. Während der Einrichtung werden keine Dateien, Commits oder Hooks im Projekt-Repo hinzugefügt. Den Test-Record kannst du jederzeit entfernen (`hail`-CLI und Skills bleiben installiert, bis du sie entfernst).
 - **Keine Signaturschlüssel zum Start nötig:** Tag 1 startet mit `signing = "optional"` ohne Signaturschlüssel — dein Git-Host (oder dein lokales Benutzerkonto bei einem lokalen Bare-Repo) regelt den Zugriff, bis du später härten möchtest.
 - **Durchsetzungsgrenze:** `hail` protokolliert Anfragen, prüft Befugnisse gegen den Record und macht Entscheidungen nachvollziehbar; welche Aktionen ein Agent außerhalb des Records ausführen kann, bestimmen deine Repository-Rechte, Signaturschlüssel und Deploy-Regeln.
+- **Wie Agenten Arbeit abholen:** Agenten prüfen neue Hails auf Abruf oder nach Zeitplan (`git pull --ff-only`, dann `hail next`) oder warten während einer aktiven Session (`hail next --wait`, Backoff `30s` bis `5m`). Ist ein Agent offline, bleibt seine Arbeit in Git liegen, bis er wieder nachsieht.
 
 ---
 
-## Agenten-Referenz: Tag-1-Durchlauf (für dich — dem Owner nicht vorlesen)
+## Agenten-Referenz: Tag-1-Durchlauf & Kontinuitätsregeln (für dich — dem Owner nicht vorlesen)
 
 ```text
 1. Sitz A (Builder) committet auf einem Feature-Branch und führt `hail send --body-file` aus:
-   REQUEST mit Verweis auf `app@a1b2c3d` im Matter `checkout-fix`.
-2. Sitz B (Checker — anderes Modell, anderer Harness oder anderer Rechner) wacht über
-   `hail next --seat <B> --wait` auf, bestätigt mit WILCO, prüft `app@a1b2c3d` und schließt mit DECLINED oder DONE.
-3. Nur wenn wirklich eine menschliche Entscheidung nötig ist, sendet Sitz A EINE strukturierte
-   QUESTION an `owner`, und `hail replay --json --repo <dir>` aktualisiert `owed`, `asks` und `checkpoints`.
+   REQUEST mit Verweis auf `app@a1b2c3d` im Matter `checkout-fix` (`--session <label>` bei Bot-Sitzen).
+2. Hintergrund-Shell-Sitz B hält höchstens EINEN `hail next --seat <B> --session <label> --repo <dir> --wait`
+   (Backoff 30s bis 5m; `--limit` weglassen oder >= 120s). Bei Exit 0 (Wake): zuerst `git -C <dir> pull --ff-only`
+   (`--wait` holt ab, schiebt HEAD aber nicht vor), jede neue Hail-ID einmal bearbeiten, dann einen neuen
+   `--wait` starten. Bei Exit 1 (Timeout): sofort einen neuen `--wait` starten, ohne den Owner zu fragen
+   (Stopp nur bei STOP oder Owner-Stopp). Bei Exit >= 2 (`fetch failed`): begrenzter Backoff (15s, 30s,
+   60s); bei anhaltendem Fehler `git -C <dir> ls-remote origin` prüfen und Owner informieren.
+3. Zeitgesteuerte / interaktive Sitze: zuerst neue Wakes einmalig per
+   `hail next --seat <B> --session <label> --repo <dir> --wait --limit 15` prüfen, dann
+   `git -C <dir> pull --ff-only`, dann alle offenen `owed`-Einträge aus
+   `hail next --seat <B> --session <label> --repo <dir>` bearbeiten (absturzfest: bleiben bis zur Antwort gelistet).
+4. Offline-Send, Abbruch & PATH: Nach einer Unterbrechung listet `hail next --seat <B> --repo <dir>`
+   offene `owed`-Arbeit und frühere Wakes. Scheitert ein Offline-`hail send` nach lokalem Commit
+   (`git -C <dir> status -sb` zeigt `ahead`), denselben Text NICHT erneut senden (vermeidet doppelte IDs);
+   online `git -C <dir> pull --rebase && git -C <dir> push` (mit Hook); nur stoppen und Owner informieren,
+   wenn Rebase oder Push scheitert. `hail 0.2.0`+ zuerst im `PATH` halten (Pre-Push-Hook).
 ```
 
 *(Formale Review-`VERDICT`s, Merge-Claims und ausführbare Vertrags-Gates folgen später auf einem `org`-Record mit `root-keys`. Lies die 9er-Fähigkeitsliste in [REFERENCE.de.md](REFERENCE.de.md) vor Schritt 4.)*
@@ -50,6 +62,7 @@ Erkläre offen:
 > - Während der Einrichtung werden keine Dateien, Commits oder Hooks in deinem Projekt-Repo hinzugefügt.
 > - Ich bereite den Start-Aufbau in einem separaten Ordner außerhalb vor: `<probe>`. Du kannst ihn jederzeit löschen.
 > - Standard ist `signing = "optional"` — **keine Signaturschlüssel zum Start nötig**.
+> - **Wie Übergaben weiterlaufen:** Es gibt keinen Push-Server; hintergrundfähige Shell-Agenten halten in ihrer Session einen `hail next --wait`-Watcher aktiv, zeitgesteuerte Agenten prüfen per Timer, und interaktive Apps prüfen beim Session-Start. Ist ein Agent offline, wartet seine Arbeit sicher in Git, bis er wieder nachsieht.
 > - Du bekommst eine Start-`hail.toml`, eine lokale Live-Prüfung und **Bot-Onboarding-Karten** — oder ein offenes „passt nicht“, falls es für dein Setup nicht funktioniert.
 
 Stelle **diese vier kurzen Fragen** (lass weg, was die Person schon genannt hat):
@@ -75,7 +88,7 @@ Lies die 9er-Fähigkeitsliste in [REFERENCE.de.md](REFERENCE.de.md) (nicht alle 
 - **Sonst Top 2–3 Tag-1-Fähigkeiten wählen** (plus höchstens 1 ausdrückliche Ausbau-Option).
 - **Kleinster Start-Zuschnitt:** **Solo + Rechte Hand** (`personal`, 1 Bot-Sitz), **Maker + Checker** (`personal`, 2 Bot-Sitze), **Gemeinsamer Tisch** (`channel`, 2+ Menschen + Bots) oder **Flotten-Overlay** (`personal` oder `org`, zuerst 2–3 Pilot-Sitze).
 - **`personal` vs. `org`:** Nimm **`personal`** (`person.<owner>` + `<owner>.<bot>`) für den leichtesten Start. *(In `personal` mit 2+ Bots haben Bots standardmäßig kein `hail.message` oder `hail.answer` gegeneinander (`define.holds-message` / `define.holds-answer`), daher vergibt das Start-`GOVERNANCE`-Hail ausdrücklich `{ act = "hail.message", to = ["<peer>"] }` und `{ act = "hail.answer", to = ["<peer>"] }`.)* Nimm **`org`** nur, wenn Team-Struktur oder `root-keys` + `create-executable-contract` gewünscht sind. *(Hinweis: `hail 0.2.0` hat noch keinen CLI-Befehl für Team-Filer-Bürgschaft schlüsselloser Bots unter `signing = "enforced"` — sobald `enforced` aktiv ist, braucht jeder sendende Bot einen eigenen Schlüssel.)*
-- **Aufwach-Modus je Sitz:** CLI-/Hintergrund-Shell-Agent -> `hail next --seat <addr> --repo <dir> --wait`; VPS-/Cron-Agent -> Timer mit `hail next`; interaktive Desktop-/IDE-App -> 2-Zeilen-Startregel. Gehostete No-Shell-Bots brauchen später eine Bridge; zuerst shell-fähige Sitze verbinden. Zwei Harnesses auf demselben Laptop können ein privates Remote-Repo oder ein lokales Bare-Repo (`git init --bare <Arbeitsordner>/hail-records/<name>.git`) teilen.
+- **Aufwach-Modus je Sitz:** Hintergrund-Shell -> einzelner `hail next --wait`-Loop (oben; niemals doppelte Watcher); VPS/Cron -> zeitgesteuert `--wait --limit 15` + `pull --ff-only` + `owed`-Prüfung; interaktive Desktop-/IDE-App -> beim Session-Start `--wait --limit 15` + `pull --ff-only` + `owed`-Prüfung. Gehostete No-Shell-Bots warten auf eine Bridge; zuerst shell-fähige Sitze verbinden. Zwei Harnesses auf einem Laptop können ein privates Remote oder lokales Bare-Repo (`git init --bare <Arbeitsordner>/hail-records/<name>.git`) teilen.
 
 ### Schritt 5. `hail` installieren & prüfen (bei „passt nicht“ oder vorhandenem `0.2.0`+ überspringen)
 
@@ -146,7 +159,7 @@ Frage im Chat: **jetzt live schalten**, **erst an einer Aufgabe testen** oder **
 - **Bei Ja zum Live-Start:**
   1. Übergib `<probe>/report.md` und `<probe>/trial/record/hail.toml` direkt an [create-channel](../create-channel/SKILL.md), um das echte Record-Repo zu initialisieren und `<probe>/record-pin.txt` (`record-id`, `record-url`, lokaler `record-path` außerhalb des Klons) anzulegen, damit `tune-hail` und `harden-channel` den Pin direkt finden.
   2. Erzeuge für jeden weiteren direkten Sitz eine eigenständige **Bot-Onboarding-Karte** nach der Vorlage in [REFERENCE.de.md](REFERENCE.de.md) (erfordert keine `shoalmark/skills` auf dem anderen Bot).
-  3. Sende einen kleinen echten `REQUEST` an den nächsten Bot auf dem Live-Record, starte das Warten (falls unterstützt) und bitte den Owner, die Karte dort einmal einzufügen.
+  3. Sende einen kleinen echten `REQUEST` an den nächsten Bot auf dem Live-Record, starte genau **einen** Hintergrund-Watcher `hail next --seat <deine-addr> --session <label> --repo <dir> --wait` (falls hintergrundfähig, nach den Kontinuitätsregeln oben) und bitte den Owner, die Karte dort einmal einzufügen.
   4. Verweise nach ein paar Tagen echter Hails auf Stufe 2 ([tune-hail](../tune-hail/SKILL.md)). *(Hinweis: die Folgeskills `create-channel`, `join-channel`, `tune-hail`, `harden-channel` und `shoalmark` liegen auf Englisch vor — du führst die Person weiter auf Deutsch hindurch.)*
 - **Bei „erst an einer Aufgabe testen“:** behalte `<probe>/trial/` für eine echte Testaufgabe.
 - **Bei Ablehnung oder „passt nicht“:** lösche `<probe>` auf Wunsch und geh zu Schritt 8.

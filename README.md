@@ -6,9 +6,11 @@ Eleven agent skills from [shoalmark](https://shoalmark.tools/), packaged as two 
 CLI, and one-prompt installs across agent harnesses): `shoalmark` for repository drift, four-pillar verification
 proofs, executable contracts and runsheets, and `hail` for `hail/2` agent-to-agent coordination records.
 
-The current marketplace release is `v2.0.0` (bundling two plugins: **`shoalmark` `2.0.0`** and **`hail` `2.0.0`**). The `hail` plugin drives the separate **`hail` CLI program (`0.2.0` or later)** from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public).
+The current marketplace release is `v2.0.1` (bundling two plugins: **`shoalmark` `2.0.0`** and **`hail` `2.0.1`**). The `hail` plugin drives the separate **`hail` CLI program (`0.2.0` or later)** from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public).
 
 **Key terms:** a **record** is the separate Git repo holding hails; a **seat** is one person or bot address (`person.<owner>`, `<owner>.<bot>`); a **matter** groups hails for one task; **`WILCO`** claims a `REQUEST`; **`owed`** is open work waiting on a seat; a **filer** is a seat allowed to commit for a team; **genesis** is the first `GOVERNANCE` hail created by `hail init`.
+
+**How agents pick up work:** agents check for new hails on demand or on a schedule (`git pull --ff-only`, then `hail next`) or wait during an active session (`hail next --wait`): background-capable shell agents keep one `hail next --wait` watcher running (pulling with `git pull --ff-only` on wake and resuming on timeout/transient fetch errors), VPS/scheduled agents run a scheduled `git pull --ff-only` then `hail next`, and interactive desktop/IDE agents pull and check on session start. If an agent is offline, its work stays in Git until it checks again.
 
 ## The skills
 
@@ -63,14 +65,14 @@ macOS (Python 3.12), and Windows (Python 3.9 and 3.12; `test_create_runsheet.py`
 
 ## Install and pin
 
-Each plugin has its own version in both manifests: `shoalmark` is at `2.0.0` and `hail` is at `2.0.0` (separate from
-the `hail` CLI version). The marketplace release is `v2.0.0` and serves both plugins. An install pinned to the
+Each plugin has its own version in both manifests: `shoalmark` is at `2.0.0` and `hail` is at `2.0.1` (separate from
+the `hail` CLI version). The marketplace release is `v2.0.1` and serves both plugins. An install pinned to the
 release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
 ### 1. Desktop apps (recommended first)
 
-**Claude Desktop** *(no CLI required)*:
+**Claude Desktop** *(no terminal setup)*:
 
 1. In the sidebar, open **Customize -> Plugins -> Add -> Add marketplace -> Add from a repository**.
 2. Enter `https://github.com/shoalmark/skills` and sync the marketplace *(installs from the default branch; for a
@@ -81,7 +83,7 @@ release's tag stays on that release
 
 1. Open **Plugins** in the sidebar -> **Add -> Add a marketplace** *(if your app does not offer it yet, run the
    tagged Codex CLI command below, restart the app, and continue at step 3)*.
-2. Enter `shoalmark/skills` under **Source** and `v2.0.0` under **Git ref**, then choose **Add marketplace**.
+2. Enter `shoalmark/skills` under **Source** and `v2.0.1` under **Git ref**, then choose **Add marketplace**.
 3. In the **Plugins Directory**, select **shoalmark**, install `hail` (and optionally `shoalmark`), start a local
    Codex chat, and type `$install-hail`
    ([Build your own curated plugin list](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
@@ -105,15 +107,15 @@ release's tag stays on that release
 For any agent that can run the `hail` CLI, Git, and shell commands without a plugin marketplace (browser-only chats
 without shell and Git cannot run `hail` directly yet), paste one prompt:
 
-- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.0 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
-- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.0 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
+- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.1 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
+- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.1 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
 
 ### 3. Terminal & CLIs
 
 **Claude Code CLI (interactive slash commands):**
 
 ```text
-/plugin marketplace add shoalmark/skills@v2.0.0
+/plugin marketplace add shoalmark/skills@v2.0.1
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -121,7 +123,7 @@ without shell and Git cannot run `hail` directly yet), paste one prompt:
 Non-interactive shell equivalent:
 
 ```text
-claude plugin marketplace add shoalmark/skills@v2.0.0
+claude plugin marketplace add shoalmark/skills@v2.0.1
 claude plugin install shoalmark@shoalmark
 claude plugin install hail@shoalmark
 ```
@@ -129,7 +131,7 @@ claude plugin install hail@shoalmark
 **Codex CLI:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v2.0.0
+codex plugin marketplace add shoalmark/skills@v2.0.1
 ```
 
 Then restart the ChatGPT desktop app, open the Plugins Directory, choose the `shoalmark` marketplace and install
@@ -138,7 +140,7 @@ Then restart the ChatGPT desktop app, open the Plugins Directory, choose the `sh
 **Antigravity CLI (without Claude):**
 
 ```text
-git clone --depth 1 --branch v2.0.0 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
+git clone --depth 1 --branch v2.0.1 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
 agy plugin install /tmp/shoalmark-skills/plugins/hail
 agy plugin install /tmp/shoalmark-skills/plugins/shoalmark
 ```

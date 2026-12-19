@@ -20,18 +20,30 @@ Read this whole file before starting; read [REFERENCE.md](REFERENCE.md) on deman
 - **Separate record boundary:** `hail/2` lives in its own separate Git repository. No files, commits, or hooks are added to your project during setup. Remove the trial record whenever you are finished (the `hail` binary and skills remain installed until removed).
 - **No signing keys required to start:** Day 1 starts on `signing = "optional"` with no signing keys — your Git host (or local user account for a local bare repo) guards writes until you choose to harden later.
 - **Enforcement boundary:** `hail` records requests, checks authority against its record, and makes decisions inspectable; your repository permissions, signing keys, and deployment controls enforce what an agent can execute outside that record.
+- **How agents pick up work:** Agents check for new hails on demand or on a schedule (`git pull --ff-only`, then `hail next`) or wait during an active session (`hail next --wait`, backing off `30s` to `5m`). If an agent is offline, its work stays in Git until it checks again.
 
 ---
 
-## Agent reference: Day-1 loop (for you — do not recite to the Owner)
+## Agent reference: Day-1 loop & continuity rules (for you — do not recite to the Owner)
 
 ```text
 1. Seat A (Builder) commits on a feature branch and runs `hail send --body-file`:
-   REQUEST citing `app@a1b2c3d` on matter `checkout-fix`.
-2. Seat B (Checker — another model, harness, or host) wakes via `hail next --seat <B> --wait`,
-   claims with WILCO, inspects `app@a1b2c3d`, and closes with DECLINED or DONE.
-3. When a human call is genuinely needed, Seat A sends ONE structured QUESTION to `owner`,
-   and `hail replay --json --repo <dir>` updates deterministically (`owed`, `asks`, `checkpoints`).
+   REQUEST citing `app@a1b2c3d` on matter `checkout-fix` (pass `--session <label>` on bot seats).
+2. Background-shell seat B runs at most ONE `hail next --seat <B> --session <label> --repo <dir> --wait`
+   (backs off 30s to 5m; omit `--limit` or use >= 120s). On exit 0 (wake): run `git -C <dir> pull --ff-only`
+   first (`--wait` fetches without advancing HEAD), handle each new hail ID once, then start one
+   fresh `--wait`. On exit 1 (timeout): resume one fresh `--wait` immediately without asking the
+   Owner (stop only on STOP or Owner stop). On exit >= 2 (`fetch failed`): bounded backoff (15s,
+   30s, 60s); if persistent, run `git -C <dir> ls-remote origin` and alert Owner.
+3. Scheduled / interactive seats: first check new wakes once via
+   `hail next --seat <B> --session <label> --repo <dir> --wait --limit 15`, then run
+   `git -C <dir> pull --ff-only`, then handle every open `owed` item in
+   `hail next --seat <B> --session <label> --repo <dir>` (crash-safe: stays listed until answered).
+4. Offline send, interruptions & PATH: after an interruption, run `hail next --seat <B> --repo <dir>`
+   to list open `owed` work and past wakes. If an offline `hail send` fails with a local commit
+   (`git -C <dir> status -sb` shows `ahead`), do NOT re-run `hail send` for the same text (avoids
+   duplicate IDs); once online, run `git -C <dir> pull --rebase && git -C <dir> push` (hook active);
+   stop and alert your Owner only if the rebase or push fails. Keep `hail 0.2.0`+ first on `PATH`.
 ```
 
 *(Formal review `VERDICT`s, merge claims, and executable contract gates come later on an `org` record with `root-keys`. Read the full 9-item capability menu in [REFERENCE.md](REFERENCE.md) before Step 4.)*
@@ -56,6 +68,7 @@ Explain plainly:
 > - No files, commits, or hooks are added to your project repo during setup.
 > - I stage the starter setup in one separate folder outside it: `<probe>`. Remove it anytime.
 > - Default setup uses `signing = "optional"` with **no signing keys required to start**.
+> - **How work keeps moving:** there is no push server; background-capable shell agents keep one `hail next --wait` watcher running in their session, scheduled agents poll on a timer, and interactive apps check on session start. If an agent is offline, its work waits safely in Git until it checks again.
 > - You get a tailored starter `hail.toml`, a live local verification, and ready-to-paste **Bot Onboarding Cards** — or an honest `no fit` if `hail/2` cannot work for your setup.
 
 Ask **these four short questions** (skip any the person already answered in their prompt):
@@ -81,7 +94,7 @@ Read the 9-item capability menu in [REFERENCE.md](REFERENCE.md) (do not recite a
 - **Otherwise pick the top 2–3 Day-1 capabilities** (plus at most 1 explicit opt-in follow-up).
 - **Pick the smallest starter shape:** **Solo + 1 Right-Hand** (`personal`, 1 bot seat), **Maker + Checker** (`personal`, 2 bot seats), **Shared Table** (`channel`, 2+ people + bots), or **Fleet Overlay** (`personal` or `org`, 2–3 pilot seats first).
 - **`personal` vs `org`:** Use **`personal`** (`person.<owner>` + `<owner>.<bot>`) for lightest Day-1 start. *(In `personal` with 2+ bots, bots hold no `hail.message` or `hail.answer` toward each other by default under `define.holds-message` / `define.holds-answer`, so starter `GOVERNANCE` explicitly grants each bot `{ act = "hail.message", to = ["<peer>"] }` and `{ act = "hail.answer", to = ["<peer>"] }`.)* Use **`org`** only when team structure or `root-keys` + `create-executable-contract` is requested. *(Note: `hail 0.2.0` CLI has no filer-vouching command yet for unkeyed bots under `signing = "enforced"` — each filing bot needs its own key once `enforced` is enabled.)*
-- **Match wake-up mode per seat:** CLI/background-shell agent -> `hail next --seat <addr> --repo <dir> --wait`; VPS/cron agent -> scheduled `hail next`; interactive desktop/IDE app -> 2-line session-start rule. Hosted/no-shell bots need a bridge later; connect shell-capable seats first. Two harnesses on one laptop can share either a private remote repo or a local bare repo (`git init --bare <working-dir>/hail-records/<name>.git`).
+- **Match wake-up mode per seat:** Background shell -> single `hail next --wait` loop (above; never stack duplicate watchers); VPS/cron -> scheduled `--wait --limit 15` + `pull --ff-only` + `owed` check; interactive desktop/IDE -> session-start `--wait --limit 15` + `pull --ff-only` + `owed` check. Hosted/no-shell bots wait for a bridge; connect shell-capable seats first. Two harnesses on one laptop can share a private remote or local bare repo (`git init --bare <working-dir>/hail-records/<name>.git`).
 
 ### Step 5. Install & verify `hail` (skip on `no fit` or if `0.2.0`+ is already installed)
 
@@ -152,7 +165,7 @@ Ask which path the person wants: **go live now**, **try one task first**, or **d
 - **If going live:**
   1. Hand `<probe>/report.md` and `<probe>/trial/record/hail.toml` straight to [create-channel](../create-channel/SKILL.md) to initialize the real record repo and write `<probe>/record-pin.txt` (storing `record-id`, `record-url`, and local `record-path` outside the clone so `tune-hail` and `harden-channel` find it directly).
   2. For every other direct seat in `hail.toml`, generate one self-contained **Bot Onboarding Card** using the template in [REFERENCE.md](REFERENCE.md) (requires zero `shoalmark/skills` on that bot).
-  3. Send one tiny real `REQUEST` from your seat to the next bot on the live record, start waiting if supported, and invite the Owner to paste that bot's card once.
+  3. Send one tiny real `REQUEST` from your seat to the next bot on the live record, start **one** background `hail next --seat <your-addr> --session <label> --repo <dir> --wait` watcher if background-capable (following the continuity rules above), and invite the Owner to paste that bot's card once.
   4. Point once to Stage 2 ([tune-hail](../tune-hail/SKILL.md)) after a few days of real hails.
 - **If `try one task first`:** keep `<probe>/trial/` for one real test task before creating a remote record.
 - **If `decline` or `no fit`:** delete `<probe>` if asked and proceed to Step 8.
