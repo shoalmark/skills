@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 HAIL = HERE / "plugins" / "hail" / "skills"
 CONTRACT_SKILL = HERE / "plugins" / "shoalmark" / "skills" / "create-executable-contract" / "SKILL.md"
 
-# Exact CLI table pinned directly from `hail 0.2.0 <cmd> --help`.
+# Exact CLI table pinned directly from `hail 0.2.1 <cmd> --help`.
 VALID_HAIL_FLAGS = {
     "--version": frozenset(),
     "-V": frozenset(),
@@ -20,21 +20,28 @@ VALID_HAIL_FLAGS = {
         "--branch", "--trial", "--workflow-out", "--help",
     }),
     "read": frozenset({"--json", "--help"}),
+    "show": frozenset({"--repo", "--json", "--help"}),
     "replay": frozenset({"--json", "--repo", "--at", "--holds", "--marker", "--re", "--help"}),
     "check": frozenset({"--repo", "--base", "--head", "--by", "--actor", "--json", "--print-hook", "--help"}),
     "check-push": frozenset({"--actor", "--base", "--head", "--repo", "--json", "--help"}),
-    "next": frozenset({"--seat", "--session", "--repo", "--remote", "--json", "--wait", "--limit", "--help"}),
+    "next": frozenset({
+        "--seat", "--session", "--repo", "--remote", "--json", "--wait", "--limit",
+        "--offline", "--all", "--again", "--include-body", "--help",
+    }),
+    "sync": frozenset({"--repo", "--remote", "--again", "--help"}),
+    "held": frozenset({"--repo", "--help"}),
+    "hook": frozenset({"--repo", "--help"}),
     "catch-up": frozenset({"--seat", "--session", "--repo", "--json", "--filter", "--help"}),
     "session": frozenset({
         "--from", "--to", "--bot", "--bot-session", "--matter", "--session",
         "--stop", "--yes", "--re", "--supersedes", "--stdin", "--body-file",
-        "--model", "--by", "--repo", "--remote", "--preview", "--no-push", "--help",
+        "--model", "--key", "--by", "--repo", "--remote", "--preview", "--no-push", "--help",
     }),
     "send": frozenset({
         "--from", "--to", "--marker", "--stdin", "--body-file",
         "--re", "--copy", "--after", "--source", "--header",
         "--session", "--model", "--draft-out", "--key", "--by",
-        "--repo", "--remote", "--preview", "--no-push", "--help",
+        "--repo", "--remote", "--preview", "--no-push", "--again", "--help",
     }),
     "key": frozenset({
         "--name", "--purpose", "--algorithm", "--no-passphrase",
@@ -44,6 +51,8 @@ VALID_HAIL_FLAGS = {
 }
 VALID_SESSION_SUBS = frozenset({"start", "claim", "forced-end", "usage"})
 VALID_KEY_SUBS = frozenset({"new", "add", "list", "public", "retire", "delete"})
+VALID_HELD_SUBS = frozenset({"set-aside", "drop"})
+VALID_HOOK_SUBS = frozenset({"install"})
 VALID_GOV_KEYS = frozenset({
     "hail", "spec", "rules-version", "kind", "name", "signing", "date-depth",
     "root-holder", "root-keys", "standing", "identities", "first-key",
@@ -204,9 +213,16 @@ def _scan_hail_cli_invocations(md_paths):
             if sub == "key" and len(tokens) >= 3 and not tokens[2].startswith("-"):
                 if tokens[2] not in VALID_KEY_SUBS:
                     violations.append(rel + ": unknown hail key action '" + tokens[2] + "' in `" + cmd + "`")
+            if sub == "held" and len(tokens) >= 3 and not tokens[2].startswith("-"):
+                if tokens[2] not in VALID_HELD_SUBS:
+                    violations.append(rel + ": unknown hail held action '" + tokens[2] + "' in `" + cmd + "`")
+            if sub == "hook" and len(tokens) >= 3 and not tokens[2].startswith("-"):
+                if tokens[2] not in VALID_HOOK_SUBS:
+                    violations.append(rel + ": unknown hail hook action '" + tokens[2] + "' in `" + cmd + "`")
             for tok in tokens[2:]:
-                if tok.startswith("--"):
-                    flag = tok.split("=", 1)[0].rstrip(",.;:)")
+                clean_tok = tok.lstrip("[")
+                if clean_tok.startswith("--"):
+                    flag = clean_tok.split("=", 1)[0].rstrip(",.;:)]")
                     if flag not in allowed_flags:
                         violations.append(rel + ": invalid flag '" + flag + "' for 'hail " + sub + "' in `" + cmd + "`")
             if sub == "init" and "--root-key" in tokens:
@@ -232,8 +248,12 @@ def _scan_hail_cli_invocations(md_paths):
             if sub == "session" and len(tokens) >= 3 and tokens[2] == "usage" and "--from" in tokens:
                 f_idx = tokens.index("--from")
                 from_val = tokens[f_idx + 1] if f_idx + 1 < len(tokens) else ""
-                if not from_val.startswith("person.") and ("--session" not in tokens or "--bot-session" not in tokens):
-                    violations.append(rel + ": bot 'hail session usage' requires both --session and --bot-session in `" + cmd + "`")
+                b_val = tokens[tokens.index("--bot") + 1] if "--bot" in tokens and tokens.index("--bot") + 1 < len(tokens) else ""
+                if not from_val.startswith("person."):
+                    if "--session" not in tokens:
+                        violations.append(rel + ": bot 'hail session usage' requires --session in `" + cmd + "`")
+                    if b_val and b_val != from_val and "--bot-session" not in tokens:
+                        violations.append(rel + ": bot 'hail session usage' for another --bot requires --bot-session in `" + cmd + "`")
     return violations
 
 
@@ -424,18 +444,19 @@ def run_checks(results=None):
           "perms=" + str(perms))
     check("channel-check.yml never pipes a download into a shell",
           not pipe_to_shell, "; ".join(pipe_to_shell))
-    check("channel-check.yml pins hail 0.2.0 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
+    check("channel-check.yml pins hail 0.2.1 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
           _has_active_shell_line(wf, 'echo "${HAIL_SHA256}  /tmp/${ARCHIVE}" | sha256sum -c -')
-          and ver_env == "0.2.0"
-          and sha_env == "b06febfe7d456a331c68aa84543701b0692e3dca9c1ff8113ae62bbda6ee6c92"
+          and ver_env == "0.2.1"
+          and sha_env == "1e96d8f73e576513fb25feb17baecf9fd111139ef6b0d0b5a306aef648f7db34"
           and _has_active_shell_line(wf, "exit 2"),
           "ver=" + str(ver_env) + " sha=" + str(sha_env))
-    check("install-hail EN and DE pin live hail-v0.2.0 SHA256SUMS and plugins/hail/ carries zero rc or UNPINNED strings",
-          "ee107be3893a463851926223477c9f4a182f7f69b9ca1bb4bbd4036be27b37fd" in en
-          and "ee107be3893a463851926223477c9f4a182f7f69b9ca1bb4bbd4036be27b37fd" in de
+    check("install-hail EN and DE pin live hail-v0.2.1 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, or PENDING_R5 strings",
+          "382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f" in en
+          and "382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f" in de
           and all(
               "0.2.0-rc" not in p.read_text(encoding="utf-8")
               and "UNPINNED" not in p.read_text(encoding="utf-8")
+              and "PENDING_R5" not in p.read_text(encoding="utf-8")
               and not re.search(r"(?:or|oder)\s+(?:pass\s+)?`?GIT_AUTHOR_", p.read_text(encoding="utf-8"))
               for p in sorted(HAIL.rglob("*")) if p.is_file()
           ))
@@ -451,34 +472,52 @@ def run_checks(results=None):
     ref_en = (HAIL / "install-hail" / "REFERENCE.md").read_text(encoding="utf-8")
     ref_de = (HAIL / "install-hail" / "REFERENCE.de.md").read_text(encoding="utf-8")
     changelog = (HERE / "CHANGELOG.md").read_text(encoding="utf-8")
-    check("Bot Onboarding Cards (EN+DE) encode minimal continuity (--wait --limit 15 -> pull --ff-only -> crash-safe owed, 30s-to-5m backoff, timeout exit 1, fetch exit >= 2, no-duplicate offline send + pull --rebase && push recovery, single watcher) with no --limit 1 timeout hazard or internal tracking labels",
-          all(
-              "git -C <dir> pull --ff-only" in doc
-              and "--wait --limit 15" in doc
-              and "30s" in doc and "5m" in doc
-              and "owed" in doc
-              and doc.index("--wait --limit 15") < doc.index("`owed`")
-              and "ls-remote origin" in doc
-              and "status -sb" in doc
-              and "git -C <dir> pull --rebase && git -C <dir> push" in doc
-              and "--session" in doc
-              and ">= 2" in doc
-              for doc in (ref_en, ref_de)
+    en_card = re.search(r"## 2\. Self-contained Bot Onboarding Card template.*?```text\n(.*?)```", ref_en, re.S)
+    de_card = re.search(r"## 2\. Eigenständige Bot-Onboarding-Karte.*?```text\n(.*?)```", ref_de, re.S)
+    en_card_txt = en_card.group(1) if en_card else ""
+    de_card_txt = de_card.group(1) if de_card else ""
+    en_card_words = len(en_card_txt.split())
+    de_card_words = len(de_card_txt.split())
+    check("Bot Onboarding Cards (EN+DE) use hail 0.2.1 built-ins (hook install, show, sync/held/set-aside, --again, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode EN card)",
+          bool(en_card_txt) and bool(de_card_txt)
+          and en_card_words <= 360 and de_card_words <= 360
+          and all(
+              "hail hook install --repo <dir>" in card
+              and "hail show <request-id> --repo <dir>" in card
+              and "hail sync --repo <dir>" in card
+              and "hail held --repo <dir>" in card
+              and "hail held set-aside <id> --repo <dir>" in card
+              and "--again" in card
+              and "`0`" in card and "`1`" in card and "`2`" in card and "`3`" in card and "`4`" in card
+              and "git -C <dir> pull --ff-only" not in card
+              and "--wait --limit 15" not in card
+              and "pull --rebase" not in card
+              and "ls-remote origin" not in card
+              and "status -sb" not in card
+              and ">= 2" not in card
+              and "--print-hook" not in card
+              for card in (en_card_txt, de_card_txt)
           )
           and all(
-              "git -C <dir> pull --ff-only" in doc
-              and "owed" in doc
-              and "--session" in doc
+              ">= 0.2.1, < 0.3.0" in doc
+              and "which -a hail" in doc
+              and "where.exe hail" in doc
+              and "hail hook install --repo <dir>" in doc
+              and "hail sync --repo <dir>" in doc
+              and "hail held set-aside <id> --repo <dir>" in doc
+              and "hail show <id> --repo <dir>" in doc
               for doc in (en, de)
           )
+          and "[--key <name>]" in th and "until `hail 0.2.1`" not in th
+          and "--by <filer> --key <filer-key>" in hc and "planned for `hail 0.2.1`" not in hc
+          and "has no command yet" not in hc
           and all(
               not re.search(r"--wait\s+--limit\s+1\b", doc)
               and "~30s" not in doc
               and "Principle #" not in doc
               for doc in (en, de, ref_en, ref_de, jc, th, changelog)
-          )
-          and "duplicate watchers" in ref_en.lower()
-          and "doppelte watcher" in ref_de.lower())
+          ),
+          f"en_card_words={en_card_words} de_card_words={de_card_words}")
 
     return results
 

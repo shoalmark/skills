@@ -1,7 +1,7 @@
 ---
 name: harden-channel
 description: "Add root keys and upgrade a hail/2 record from optional signing to gradual or enforced cryptographic signing. Use only when hardening signing."
-compatibility: "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.0 or later."
+compatibility: "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.1 or later."
 ---
 
 # Harden a hail/2 record (opt-in "Pro" mode)
@@ -25,8 +25,8 @@ Present these three levels plainly so the person knows every requirement before 
 | Level | `record.signing` | Root keys | What it requires | Best for |
 |---|---|---|---|---|
 | **1. Starter (current default)** | `optional` | none | No signing keys required. Forge access + `hail check-push` guards writes. | Trying `hail/2`, fast personal or pilot setups |
-| **2. Gradual Hardening** *(recommended first step)* | `optional` | 1 (or 2 at `hail init`) (`root-holder` = owner/host) | Keys required immediately ONLY for `root-holder`, team `filers`, `forge.push`/`review`/`merge` bots, and bots marked `signing-required = true`. Other people and bots enrol one by one at their own pace. | Live teams transitioning to cryptographic proof without a flag-day cutoff |
-| **3. Full Enforced ("Pro")** | `enforced` | 1 (or 2 at `hail init`) (`root-holder` = owner/host) | `root-holder` is covered by `root-keys`; every *other* person needs a `first-key` (`ssh-ed25519` or `sk-ssh-ed25519@openssh.com` security key; optional `SELF-GOVERNANCE` for extra device keys); every filing bot needs its own Ed25519 signing key (`hail 0.2.0` CLI has no command yet for a filer to vouch for an unkeyed bot under `root-keys`, so an unkeyed bot cannot file in its own address in `0.2.0`); save and verify `record-id` + `first-root-keys` outside each clone. | High-trust orgs, code merge gates, untrusted multi-host / cloud fleets |
+| **2. Gradual Hardening** *(recommended first step)* | `optional` | 1 or more (`root-holder` = owner/host) | Keys required immediately ONLY for `root-holder`, team `filers`, `forge.push`/`review`/`merge` bots, and bots marked `signing-required = true`. Other people and bots enrol one by one at their own pace. | Live teams transitioning to cryptographic proof without a flag-day cutoff |
+| **3. Full Enforced ("Pro")** | `enforced` | 1 or more (`root-holder` = owner/host) | `root-holder` is covered by `root-keys`; every *other* person needs a `first-key` (`ssh-ed25519` or `sk-ssh-ed25519@openssh.com` security key; optional `SELF-GOVERNANCE` for extra device keys); every filing bot holds its own Ed25519 signing key **or** (in `org` records for non-direct-only hails) is vouched by a team filer via `hail send --by <filer> --key <filer-key>` (`define.vouched` / `define.signed-directly`); save and verify `record-id` + `first-root-keys` outside each clone. | High-trust orgs, code merge gates, untrusted multi-host / cloud fleets |
 
 Ask the person which level they want (**Gradual Hardening**, **Full Enforced**, or **Stay on Starter for now**) — unless their request already chose a level and explicitly authorized applying it. Stop if they choose to stay on Starter.
 
@@ -37,9 +37,7 @@ Ask the person which level they want (**Gradual Hardening**, **Full Enforced**, 
 - `hail/2` accepts **`ssh-ed25519`** and hardware **`sk-ssh-ed25519@openssh.com`** keys only (never RSA or ECDSA). Manage local signing keys with `hail key --help`: `hail key new --name <name> [--purpose signing] [--algorithm ssh-ed25519|sk-ssh-ed25519@openssh.com] [--no-passphrase]`, `hail key add --name <name> --private <path>`, `hail key list [--json]`, `hail key public --name <name>`, and `hail key retire --name <name>`.
 - Keep keys organized by `(purpose, algorithm)` in the local typed keystore (signing today; encryption stays separate later — never reuse a signing key for encryption).
 - **Retire != Delete:** when rotating keys later, retire the public key in `GOVERNANCE` / `SELF-GOVERNANCE` and via `hail key retire` without deleting archived local key material.
-- **Root-key count in `hail 0.2.0` (`define.root-keys-proven`):** Every newly added root key must sign the `GOVERNANCE` hail that introduces it. In `hail 0.2.0`, `hail send --marker GOVERNANCE` accepts **one `--key <name>`** (and `--draft-out` / `hail seal` apply only to `DECISION`, `INFORMATION`, or `ANSWER` drafts — note `hail seal <file> --key <name> --yes` runs from the record repo directory and pushes immediately). Therefore:
-  - When hardening an **existing** `optional` record in `hail 0.2.0`, enrol **1 root key** via `hail send --marker GOVERNANCE --key <root-key-name>`.
-  - When **2 simultaneous root keys** (active + offline backup) are required from Day 1, initialize a fresh record with `hail init <dir> --root-key <pub1-file> --sign-with <priv1-file> --root-key <pub2-file> --sign-with <priv2-file>` — or `hail init <dir> --key <name1> --key <name2>` for keys already in the local keystore (multi-root-key enrollment via `hail send` is planned for `hail 0.2.1`). Never ask for or print a private key or passphrase in chat.
+- **Multiple root keys (`define.root-keys-proven`):** Every newly added root key must sign the `GOVERNANCE` hail that introduces it. In `hail 0.2.1`+, pass repeatable `--key <name>` on `hail send --marker GOVERNANCE` (one `--key` per new root key — e.g. active + offline backup — or on a fresh record via `hail init <dir> --key <name1> --key <name2>`). Never ask for or print a private key or passphrase in chat. *(For human-sealed ordinary hails, `--draft-out` + `hail seal <file> --key <name> --yes` applies to `DECISION`, `INFORMATION`, or `ANSWER` drafts and pushes from the record directory.)*
 
 ## Step 3. Enrol keys via ONE superseding `GOVERNANCE` hail
 
@@ -59,13 +57,13 @@ Ask the person which level they want (**Gradual Hardening**, **Full Enforced**, 
    label = "<label>"
    added = "YYYY-MM-DD"
 
-   # For each filing bot (under hail 0.2.0 enforced mode, every filing bot holds its own key):
+   # For each filing bot with its own key (keyless team bots in org records can instead be vouched via --by <filer> --key <filer-key>):
    [bots."<addr>".keys]
    signing = "ssh-ed25519 AAAA..."
    namespaces = ["hail"]
    ```
 2. Confirm with the person that every public key matches its holder and that no key is shared across two holders (`define.key-unique`).
-3. Verify the record clone has a clean working tree (`git status --porcelain`), read the current governing `head` id and its `sha256` from `hail replay --json --repo <record-dir>`, and have the `root-holder` sign the superseding `GOVERNANCE` hail in namespace `hail-governance` (`define.root-keys-proven`). Whenever more than one signing key exists in the local keystore, always pass explicit `--key <name>` on `hail send`. Preview with `--preview` first, then file locally via `hail send --repo <record-dir> --from person.<owner> --to record --marker GOVERNANCE --header "supersedes=<head-id> <head-sha256>" --key <root-key-name> --no-push --body-file <file-outside-record>`. *(For human-sealed ordinary hails later, `hail send --draft-out <file>` + `hail seal <file> --key <name> --yes` works on `DECISION`, `INFORMATION`, and `ANSWER`.)*
+3. Verify the record clone has a clean working tree (`git status --porcelain`), read the current governing `head` id and its `sha256` from `hail replay --json --repo <record-dir>`, and have the `root-holder` sign the superseding `GOVERNANCE` hail in namespace `hail-governance` (`define.root-keys-proven`). Whenever more than one signing key exists in the local keystore, always pass explicit `--key <name>` on `hail send` (repeating `--key` for each newly added root key). Preview with `--preview` first, then file locally via `hail send --repo <record-dir> --from person.<owner> --to record --marker GOVERNANCE --header "supersedes=<head-id> <head-sha256>" --key <root-key-name> [--key <backup-root-key>] --no-push --body-file <file-outside-record>`. *(For human-sealed ordinary hails later, `hail send --draft-out <file>` + `hail seal <file> --key <name> --yes` works on `DECISION`, `INFORMATION`, and `ANSWER`.)*
 4. Verify `hail check --repo <record-dir> --base origin/main --head HEAD` (which enforces `h-record-tree: filing-places` and `h-filing: filing-reads` on commits atop a pushed head; `--head HEAD` alone checks hails only and does not check tree places) and `hail replay --json --repo <record-dir>` exit `0` with all expected `keys` active **before** pushing, then push.
 
 ## Step 4. Record `first-root-keys` beside `record-id` on every clone

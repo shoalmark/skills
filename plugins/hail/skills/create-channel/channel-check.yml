@@ -2,7 +2,7 @@
 # IMPORTANT: Keep this file OUTSIDE the hail/2 record repository (e.g. in a
 # separate CI repository or org workflow ruleset). A hail/2 record branch permits
 # only hail.toml, .gitattributes, profiles/, and events/.
-# Prefer `hail init --workflow-out <path>` (hail 0.2.0+).
+# Prefer `hail init --workflow-out <path>` (hail 0.2.1+).
 name: hail-2-check
 
 on:
@@ -28,9 +28,9 @@ permissions:
   contents: read
 
 env:
-  # Pinned to hail-v0.2.0 (SHA256SUMS ee107be3893a463851926223477c9f4a182f7f69b9ca1bb4bbd4036be27b37fd).
-  HAIL_VERSION: "0.2.0"
-  HAIL_SHA256: "b06febfe7d456a331c68aa84543701b0692e3dca9c1ff8113ae62bbda6ee6c92"
+  # Pinned to hail-v0.2.1 (SHA256SUMS 382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f).
+  HAIL_VERSION: "0.2.1"
+  HAIL_SHA256: "1e96d8f73e576513fb25feb17baecf9fd111139ef6b0d0b5a306aef648f7db34"
 
 jobs:
   check:
@@ -45,7 +45,7 @@ jobs:
       - name: Install SHA-256-verified hail CLI
         run: |
           if [ -z "$HAIL_VERSION" ] || ! printf '%s' "$HAIL_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
-            echo "ERROR: Pin HAIL_VERSION and a 64-hex HAIL_SHA256 to a released hail >= 0.2.0 archive before enabling this workflow." >&2
+            echo "ERROR: Pin HAIL_VERSION and a 64-hex HAIL_SHA256 to a released hail >= 0.2.1 archive before enabling this workflow." >&2
             exit 2
           fi
           ARCHIVE="hail-v${HAIL_VERSION}-linux-amd64.tar.gz"
