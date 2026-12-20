@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.0.2 — 2026-12-20
+
+### shoalmark 2.0.0
+
+- Unchanged from `v2.0.0`.
+
+### hail 2.0.2
+
+- Adopted `hail 0.2.1` deterministic CLI improvements and slimmed the Bot Onboarding Cards (EN + DE) back down by
+  removing all `0.2.0` manual workarounds:
+  - Pinned `install-hail` (EN + DE) and `create-channel/channel-check.yml` to public `hail-v0.2.1` (`>= 0.2.1, < 0.3.0`;
+    `SHA256SUMS` `382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f`;
+    `hail-v0.2.1-linux-amd64.tar.gz` `1e96d8f73e576513fb25feb17baecf9fd111139ef6b0d0b5a306aef648f7db34`).
+  - Added an **Already installed? Upgrade path (`0.2.0 -> 0.2.1`)** fast-path inside `install-hail` (EN + DE, keeping
+    the five-skill footprint at 117 description words) that checks `hail --version` and `which -a hail` / `where.exe`,
+    verifies `hail-v0.2.1` `SHA256SUMS`, refreshes `.git/hooks/pre-push` via `hail hook install --repo <dir>`, and
+    emits the slimmer `v2.0.2` Bot Onboarding Card diff.
+  - Replaced manual `git pull --ff-only`, `--wait --limit 15`, manual `pull --rebase && push`, raw `events/hails/...`
+    reads, and `hail check --print-hook > ... && chmod +x` steps with `hail 0.2.1` built-ins: single-command
+    `hail next` (auto-fetches, fast-forwards clean clones, shares one per-address cursor, `--again` for crash recovery),
+    `hail next --wait` (OS watcher lock, transient outage retries, exit split `0`/`1`/`2`/`3`/`4`), `hail show <id>`,
+    `hail sync`, `hail held` / `hail held set-aside` (covering `held: <id>` on exit `2` as well as exit `3`), and
+    `hail hook install`.
+  - Removed resolved `0.2.0` caveats in `tune-hail` (`hail session usage --key` now signs on `enforced` records and
+    `--bot-session` defaults to `--session` when `--bot` is the sender) and `harden-channel` (repeatable `--key` on
+    `hail send --marker GOVERNANCE` for multiple root keys, plus team-filer vouching via `--by <filer> --key <key>`).
+  - Added practical Windows + `STOP` guidance from field testing: Windows sandbox MSYS `0xC0000022` `git ls-remote`
+    preflight (`install-hail` EN + DE), UTF-8 without BOM + LF line endings for PowerShell `--body-file` (`install-hail`
+    + `join-channel`), and exact `STOP` withdrawal via original sender `INFORMATION` +
+    `supersedes=<stop-id> <stop-event-sha256>` (`REFERENCE` EN + DE, `tune-hail`).
+
 ## 2.0.1 — 2026-12-19
 
 ### shoalmark 2.0.0
