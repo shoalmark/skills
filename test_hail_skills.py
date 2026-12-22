@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 HAIL = HERE / "plugins" / "hail" / "skills"
 CONTRACT_SKILL = HERE / "plugins" / "shoalmark" / "skills" / "create-executable-contract" / "SKILL.md"
 
-# Exact CLI table pinned directly from `hail 0.2.1 <cmd> --help`.
+# Exact CLI table pinned directly from `hail 0.2.2 <cmd> --help`.
 VALID_HAIL_FLAGS = {
     "--version": frozenset(),
     "-V": frozenset(),
@@ -20,13 +20,13 @@ VALID_HAIL_FLAGS = {
         "--branch", "--trial", "--workflow-out", "--help",
     }),
     "read": frozenset({"--json", "--help"}),
-    "show": frozenset({"--repo", "--json", "--help"}),
+    "show": frozenset({"--repo", "--seat", "--json", "--help"}),
     "replay": frozenset({"--json", "--repo", "--at", "--holds", "--marker", "--re", "--help"}),
     "check": frozenset({"--repo", "--base", "--head", "--by", "--actor", "--json", "--print-hook", "--help"}),
     "check-push": frozenset({"--actor", "--base", "--head", "--repo", "--json", "--help"}),
     "next": frozenset({
         "--seat", "--session", "--repo", "--remote", "--json", "--wait", "--limit",
-        "--offline", "--all", "--again", "--include-body", "--help",
+        "--max-backoff", "--offline", "--all", "--again", "--include-body", "--help",
     }),
     "sync": frozenset({"--repo", "--remote", "--again", "--help"}),
     "held": frozenset({"--repo", "--help"}),
@@ -39,7 +39,7 @@ VALID_HAIL_FLAGS = {
     }),
     "send": frozenset({
         "--from", "--to", "--marker", "--stdin", "--body-file",
-        "--re", "--copy", "--after", "--source", "--header",
+        "--re", "--supersedes", "--copy", "--after", "--source", "--header",
         "--session", "--model", "--draft-out", "--key", "--by",
         "--repo", "--remote", "--preview", "--no-push", "--again", "--help",
     }),
@@ -378,26 +378,26 @@ def run_checks(results=None):
     bilateral_grants = 'grants = [{ act = "hail.message", to = ["<peer>"] }, { act = "hail.answer", to = ["<peer>"] }]'
     ref_en = (HAIL / "install-hail" / "REFERENCE.md").read_text(encoding="utf-8")
     ref_de = (HAIL / "install-hail" / "REFERENCE.de.md").read_text(encoding="utf-8")
-    check("install-hail EN and DE use exact hail init --trial record path, supersedes=<head-id> <head-sha256> (never <record-id>), and bilateral grants",
+    check("install-hail EN and DE use exact hail init --trial record path, --supersedes <head-id> (never <record-id>), and bilateral grants",
           all(tok in en for tok in ("--person", "--repository", "--body-file", "--header kind=decide", "hail next --seat", "--no-push",
-                                    "--repo <probe>/trial/record", '--header "supersedes=<head-id> <head-sha256>"',
+                                    "--repo <probe>/trial/record", "--supersedes <head-id>",
                                     "define.holds-message", "define.holds-answer", bilateral_grants))
-          and en.count('--header "supersedes=<head-id> <head-sha256>"') >= 2
+          and en.count("--supersedes <head-id>") >= 2
           and "supersedes=<head-id> <record-id>" not in en
           and "supersedes=<genesis-id> <record-id>" not in en
           and en.count("hail.answer") == en.count("hail.message") and en.count("hail.answer") >= 3
           and "Bot Onboarding Card" in ref_en and "feedback.md" in ref_en
           and "Bot-Onboarding-Karte" in ref_de and "feedback.md" in ref_de
           and all(tok in de for tok in ("--person", "--repository", "--body-file", "--header kind=decide", "hail next --seat", "--no-push",
-                                        "--repo <probe>/trial/record", '--header "supersedes=<head-id> <head-sha256>"',
+                                        "--repo <probe>/trial/record", "--supersedes <head-id>",
                                         "define.holds-message", "define.holds-answer", bilateral_grants))
-          and de.count('--header "supersedes=<head-id> <head-sha256>"') >= 2
+          and de.count("--supersedes <head-id>") >= 2
           and "supersedes=<head-id> <record-id>" not in de
           and "supersedes=<genesis-id> <record-id>" not in de
           and de.count("hail.answer") == de.count("hail.message") and de.count("hail.answer") >= 3)
     check("create-channel Part A avoids clone-before-init, requires --identity, uses --base ... --head HEAD, files bots via superseding GOVERNANCE, and Part B keeps hail 0.3.1",
           "hail init <dir>" in cc and "no bots yet" in cc
-          and cc.count('--header "supersedes=<genesis-id> <genesis-sha256>"') >= 2
+          and cc.count("--supersedes <genesis-id>") >= 2
           and "supersedes=<genesis-id> <record-id>" not in cc
           and "git -C <dir> remote add origin" in cc
           and "--identity <owner-git-email>" in cc
@@ -413,13 +413,13 @@ def run_checks(results=None):
           and "git config user.name" in jc
           and "without an automatic CLI pin file" in jc
           and "define.pin" in jc and "define.record-marker" in jc and "define.holds-owner" in jc)
-    check("tune-hail restricts bot role field to org records, pins model tier enum, and uses supersedes + --base origin/main --head HEAD",
-          "`role` in `org` records only" in th and '--header "supersedes=<head-id> <head-sha256>"' in th
+    check("tune-hail restricts bot role field to org records, pins model tier enum, and uses --supersedes + --base origin/main --head HEAD",
+          "`role` in `org` records only" in th and "--supersedes <head-id>" in th
           and '"light" | "standard" | "strongest"' in th
           and "hail check --repo <record-dir> --base origin/main --head HEAD" in th)
-    check("harden-channel documents hail key/seal, supersedes header, define.root-keys-proven, define.pin, and --base origin/main --head HEAD verification",
+    check("harden-channel documents hail key/seal, --supersedes, define.root-keys-proven, define.pin, and --base origin/main --head HEAD verification",
           "define.root-keys-proven" in hc and "define.pin" in hc and "--no-push" in hc
-          and "hail key new" in hc and "hail seal" in hc and '--header "supersedes=<head-id> <head-sha256>"' in hc
+          and "hail key new" in hc and "hail seal" in hc and "--supersedes <head-id>" in hc
           and "hail check --repo <record-dir> --base origin/main --head HEAD" in hc and "--record" not in hc)
 
     # 6. External channel-check.yml workflow template: structural security & CLI checks
@@ -444,19 +444,20 @@ def run_checks(results=None):
           "perms=" + str(perms))
     check("channel-check.yml never pipes a download into a shell",
           not pipe_to_shell, "; ".join(pipe_to_shell))
-    check("channel-check.yml pins hail 0.2.1 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
+    check("channel-check.yml pins hail 0.2.2 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
           _has_active_shell_line(wf, 'echo "${HAIL_SHA256}  /tmp/${ARCHIVE}" | sha256sum -c -')
-          and ver_env == "0.2.1"
-          and sha_env == "1e96d8f73e576513fb25feb17baecf9fd111139ef6b0d0b5a306aef648f7db34"
+          and ver_env == "0.2.2"
+          and sha_env == "92bf1309eac90e157189cdd944836ee40d05da11baadd90b2ba1db84d39af98b"
           and _has_active_shell_line(wf, "exit 2"),
           "ver=" + str(ver_env) + " sha=" + str(sha_env))
-    check("install-hail EN and DE pin live hail-v0.2.1 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, or PENDING_R5 strings",
-          "382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f" in en
-          and "382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f" in de
+    check("install-hail EN and DE pin live hail-v0.2.2 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, PENDING_R5, or AWAITING strings",
+          "afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb" in en
+          and "afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb" in de
           and all(
               "0.2.0-rc" not in p.read_text(encoding="utf-8")
               and "UNPINNED" not in p.read_text(encoding="utf-8")
               and "PENDING_R5" not in p.read_text(encoding="utf-8")
+              and "AWAITING_" not in p.read_text(encoding="utf-8")
               and not re.search(r"(?:or|oder)\s+(?:pass\s+)?`?GIT_AUTHOR_", p.read_text(encoding="utf-8"))
               for p in sorted(HAIL.rglob("*")) if p.is_file()
           ))
@@ -478,7 +479,7 @@ def run_checks(results=None):
     de_card_txt = de_card.group(1) if de_card else ""
     en_card_words = len(en_card_txt.split())
     de_card_words = len(de_card_txt.split())
-    check("Bot Onboarding Cards (EN+DE) use hail 0.2.1 built-ins (hook install, show, sync/held/set-aside, --again, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode EN card)",
+    check("Bot Onboarding Cards (EN+DE) use hail 0.2.2 built-ins (hook install, show, sync/held/set-aside, --again, --max-backoff, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode card)",
           bool(en_card_txt) and bool(de_card_txt)
           and en_card_words <= 360 and de_card_words <= 360
           and all(
@@ -488,6 +489,7 @@ def run_checks(results=None):
               and "hail held --repo <dir>" in card
               and "hail held set-aside <id> --repo <dir>" in card
               and "--again" in card
+              and "--max-backoff 5" in card
               and "`0`" in card and "`1`" in card and "`2`" in card and "`3`" in card and "`4`" in card
               and "git -C <dir> pull --ff-only" not in card
               and "--wait --limit 15" not in card
@@ -499,13 +501,16 @@ def run_checks(results=None):
               for card in (en_card_txt, de_card_txt)
           )
           and all(
-              ">= 0.2.1, < 0.3.0" in doc
+              ">= 0.2.2, < 0.3.0" in doc
               and "which -a hail" in doc
               and "where.exe hail" in doc
               and "hail hook install --repo <dir>" in doc
               and "hail sync --repo <dir>" in doc
               and "hail held set-aside <id> --repo <dir>" in doc
               and "hail show <id> --repo <dir>" in doc
+              and "record-id" in doc and "active-stops" in doc and "clean" in doc
+              and "--max-backoff" in doc
+              and "--supersedes" in doc
               for doc in (en, de)
           )
           and "[--key <name>]" in th and "until `hail 0.2.1`" not in th
@@ -518,6 +523,33 @@ def run_checks(results=None):
               for doc in (en, de, ref_en, ref_de, jc, th, changelog)
           ),
           f"en_card_words={en_card_words} de_card_words={de_card_words}")
+
+    check("v2.0.3 operational patterns: hub-and-spoke anti-loop + --holds scope, bare repo --initial-branch=main + two-step remote move, headless held+replay check, and explicit-path hook note",
+          "Hub-and-spoke anti-loop" in cc
+          and "hail replay --repo <dir> --holds <seat> <act> <to>" in cc
+          and "hub-and-spoke topology" in th
+          and "hail replay --repo <record-dir> --holds <seat> <act> <to>" in th
+          and "git init --bare --initial-branch=main" in cc
+          and "git init --bare --initial-branch=main" in en
+          and "git init --bare --initial-branch=main" in de
+          and "git -C <dir> remote set-url origin <remote-url>" in cc
+          and "git -C <dir> push origin main" in cc
+          and "git -C <dir> remote set-url origin <remote-url>" in en
+          and "git -C <dir> push origin main" in en
+          and "git -C <dir> remote set-url origin <remote-url>" in de
+          and "git -C <dir> push origin main" in de
+          and "exit code `0` alone" in ref_en
+          and "Exitcode `0` einer CLI" in ref_de
+          and "hail replay --repo <dir> --holds <seat> <act> <to>" in ref_en
+          and "hail replay --repo <dir> --holds <seat> <act> <to>" in ref_de
+          and "global `PATH`" in en
+          and "globalen `PATH`" in de
+          and "<owner>.<role>" in cc
+          and "<owner>.<role>" in en
+          and "<owner>.<rolle>" in de
+          and "over model or harness names" in cc
+          and "over model or harness names" in en
+          and "Modell- oder Harness-Namen" in de)
 
     return results
 

@@ -1,7 +1,7 @@
 ---
 name: harden-channel
 description: "Add root keys and upgrade a hail/2 record from optional signing to gradual or enforced cryptographic signing. Use only when hardening signing."
-compatibility: "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.1 or later."
+compatibility: "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.2 or later."
 ---
 
 # Harden a hail/2 record (opt-in "Pro" mode)
@@ -63,7 +63,7 @@ Ask the person which level they want (**Gradual Hardening**, **Full Enforced**, 
    namespaces = ["hail"]
    ```
 2. Confirm with the person that every public key matches its holder and that no key is shared across two holders (`define.key-unique`).
-3. Verify the record clone has a clean working tree (`git status --porcelain`), read the current governing `head` id and its `sha256` from `hail replay --json --repo <record-dir>`, and have the `root-holder` sign the superseding `GOVERNANCE` hail in namespace `hail-governance` (`define.root-keys-proven`). Whenever more than one signing key exists in the local keystore, always pass explicit `--key <name>` on `hail send` (repeating `--key` for each newly added root key). Preview with `--preview` first, then file locally via `hail send --repo <record-dir> --from person.<owner> --to record --marker GOVERNANCE --header "supersedes=<head-id> <head-sha256>" --key <root-key-name> [--key <backup-root-key>] --no-push --body-file <file-outside-record>`. *(For human-sealed ordinary hails later, `hail send --draft-out <file>` + `hail seal <file> --key <name> --yes` works on `DECISION`, `INFORMATION`, and `ANSWER`.)*
+3. Verify the record clone has a clean working tree (`git status --porcelain`), and have the `root-holder` sign the superseding `GOVERNANCE` hail in namespace `hail-governance` (`define.root-keys-proven`). Whenever more than one signing key exists in the local keystore, always pass explicit `--key <name>` on `hail send` (repeating `--key` for each newly added root key). Preview with `--preview` first, then file locally via `hail send --repo <record-dir> --from person.<owner> --to record --marker GOVERNANCE --supersedes <head-id> --key <root-key-name> [--key <backup-root-key>] --no-push --body-file <file-outside-record>` (on `hail 0.2.2`, `--supersedes <id>` resolves `<id> <sha256>`, and omitting `--supersedes` on `GOVERNANCE` auto-fills the current governing head). *(For human-sealed ordinary hails later, `hail send --draft-out <file>` + `hail seal <file> --key <name> --yes` works on `DECISION`, `INFORMATION`, and `ANSWER`.)*
 4. Verify `hail check --repo <record-dir> --base origin/main --head HEAD` (which enforces `h-record-tree: filing-places` and `h-filing: filing-reads` on commits atop a pushed head; `--head HEAD` alone checks hails only and does not check tree places) and `hail replay --json --repo <record-dir>` exit `0` with all expected `keys` active **before** pushing, then push.
 
 ## Step 4. Record `first-root-keys` beside `record-id` on every clone

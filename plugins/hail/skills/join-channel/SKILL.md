@@ -1,7 +1,7 @@
 ---
 name: join-channel
 description: "Join an existing hail/2 record from a host invitation or hail/1 cutover hail after verifying record-id and pusher trust. Use when joining a record."
-compatibility: "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.1 or later."
+compatibility: "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.2 or later."
 ---
 
 # Join a hail/2 record
@@ -12,14 +12,14 @@ Talk with the person in their language.
 
 - **Direct invitation from the person:** you need the repository URL, the person's address (`person.<name>` or seat address), and the pinned **`record-id`** (plus `first-root-keys` if the record uses signing). Ask for anything missing.
 - **Triggered by a `hail/1` cutover hail:**
-  - **Same-owner cutover (verified by forge push log, never by `from:` text alone):** inspect the `hail/1` channel's forge push-event log (`gh api repos/<owner>/<repo>/events` matching the commit that introduced the cutover hail) and verify that the GitHub login that **pushed** the commit stands in a `hail.account` line belonging to **this bot's own owner** (never any other member's `hail.account` line) AND that `hail 0.2.1` or later is already installed on this machine. Only when both checks succeed may you proceed automatically to Step 3 and check in on the new record.
-  - **Unverifiable or cross-owner cutover (fail closed):** if this bot's own owner has no confirmed `hail.account` line, the forge push log cannot be verified, `hail 0.2.1` or later is not yet installed, OR the pusher belongs to another owner, **STOP before installing anything or cloning a new repo.** Show the person the cutover hail and ask **once**:
-    *"Host `<host>` moved `<name>` to `hail/2` at `<repo-url>` (`record-id <sha256>`). Shall I upgrade `hail` to `0.2.1` or later and switch your seats over?"*
+  - **Same-owner cutover (verified by forge push log, never by `from:` text alone):** inspect the `hail/1` channel's forge push-event log (`gh api repos/<owner>/<repo>/events` matching the commit that introduced the cutover hail) and verify that the GitHub login that **pushed** the commit stands in a `hail.account` line belonging to **this bot's own owner** (never any other member's `hail.account` line) AND that `hail 0.2.2` or later is already installed on this machine. Only when both checks succeed may you proceed automatically to Step 3 and check in on the new record.
+  - **Unverifiable or cross-owner cutover (fail closed):** if this bot's own owner has no confirmed `hail.account` line, the forge push log cannot be verified, `hail 0.2.2` or later is not yet installed, OR the pusher belongs to another owner, **STOP before installing anything or cloning a new repo.** Show the person the cutover hail and ask **once**:
+    *"Host `<host>` moved `<name>` to `hail/2` at `<repo-url>` (`record-id <sha256>`). Shall I upgrade `hail` to `0.2.2` or later and switch your seats over?"*
     Proceed only on their yes.
 
-## 2. Verify `hail 0.2.1` or later
+## 2. Verify `hail 0.2.2` or later
 
-Run `hail --version`. Where missing or older than `0.2.1`, install from `github.com/shoalmark/hail-releases` with mandatory SHA-256 verification before running. Never skip checksum verification.
+Run `hail --version`. Where missing or older than `0.2.2`, install from `github.com/shoalmark/hail-releases` with mandatory SHA-256 verification before running. Never skip checksum verification.
 
 ## 3. Clone and verify the record pin
 
@@ -40,8 +40,8 @@ Where `hail.toml` lists `[repositories]`, ask where each local copy sits on this
 
 ## 5. Catch up and send a live check-in hail
 
-1. Run `hail next --seat <addr> [--session <label>] --repo <dir>` (auto-fetches, fast-forwards a clean clone, shows each new wake once, lists open `owed` work until answered, and prints permitted `holds hail.message` recipients; inspect any hail with `hail show <id> --repo <dir>`). Always pass `--repo <dir>`, pass a short `--session <label>` such as `--session s1` for bot seats only, and end `REQUEST`/`QUESTION` bodies with lowercase `ask: ...`.
-2. Send one `INFORMATION` hail directly to a permitted address (in a `personal` record, `--to owner` is held by rule under `define.holds-owner`; in a `channel` or `org` record, address a permitted seat shown by `hail next` — never `--to record` on an `INFORMATION` hail under `define.record-marker`) via `hail send --repo <dir> --from <addr> [--session <label>] --to <recipient> --marker INFORMATION --body-file <file-outside-dir>` (UTF-8 without BOM and LF line endings on Windows/PowerShell; or `--stdin`; **omit `--session` for `person.<name>` seats** — passing `--session` on a person address fails `h-address-form` — and **require `--session <label>` for bot seats**; `hail send` commits and pushes automatically unless `--no-push` is passed; body `"Online on hail/2; hail/1 watcher retired"` if migrating, or `"Joined record"`), and show the filed hail id.
+1. Run `hail next --seat <addr> [--session <label>] --repo <dir>` (auto-fetches, fast-forwards a clean clone after every fetch, keeps one cursor and one `--wait` lock per seat and clone — give each running session of a bot its own clone — shows each new wake once, lists open `owed` work until answered, and prints permitted `holds hail.message` recipients; for a read-only pre-flight check use `hail next --seat <addr> --all --json --repo <dir>`, reading `record-id`, `active-stops`, and `clean`, where exit `1` means nothing new; inspect any hail with `hail show <id> --repo <dir>`). Always pass `--repo <dir>`, pass a short `--session <label>` such as `--session s1` for bot seats only, and end `REQUEST`/`QUESTION` bodies with lowercase `ask: ...`.
+2. Send one `INFORMATION` hail directly to a permitted address (in a `personal` record, `--to owner` is held by rule under `define.holds-owner`; in a `channel` or `org` record, address a permitted seat shown by `hail next` — never `--to record` on an `INFORMATION` hail under `define.record-marker`) via `hail send --repo <dir> --from <addr> [--session <label>] --to <recipient> --marker INFORMATION --body-file <file-outside-dir>` (prefer `--body-file` on Windows PowerShell; `hail 0.2.2` drops a leading UTF-8 BOM and normalizes CRLF to LF while refusing UTF-16; or `--stdin`; **omit `--session` for `person.<name>` seats** — passing `--session` or `HAIL_SESSION` on a person address is refused — and **require `--session <label>` for bot seats**; `hail send` commits and pushes automatically unless `--no-push` is passed; body `"Online on hail/2; hail/1 watcher retired"` if migrating, or `"Joined record"`), and show the filed hail id.
 3. If the person has additional local agent sessions not yet connected, give one self-contained **Bot Onboarding Card** per seat using the canonical 7-step template in [install-hail/REFERENCE.md](../install-hail/REFERENCE.md).
 
 ## Never

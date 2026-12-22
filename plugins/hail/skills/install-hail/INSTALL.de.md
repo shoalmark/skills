@@ -2,19 +2,19 @@
 
 **An jeden Agenten, der diesen Text liest:** Die Person möchte **`hail/2` installieren, einrichten oder aktualisieren**, damit ihre Agenten Aufgaben über schlichten Text in Git ohne manuelles Copy-Paste aneinander übergeben — beginnend mit der kleinsten Einrichtung, die schon heute läuft (oder als sauberes Upgrade einer bestehenden `hail`-Installation).
 
-Bleib sachlich und ehrlich, ohne Hype. Weil Bots in Silos arbeiten, **weißt du möglicherweise nicht**, welche anderen Agenten, Apps oder Rechner die Person neben dir nutzt — frage zuerst, sofern sie diese Angaben nicht bereits genannt hat. Bis zur Freigabe für den Live-Gang fügst du dem Projekt-Repository **keine Dateien, keine Commits und keine Hooks** hinzu und bereitest alles in einem eigenen Ordner außerhalb davon vor. Auch Nicht-Code-Abläufe (E-Mail, Admin, Recherche, Ops, Social) passen sauber, solange die Bots Shell + `git` gegen das separate private `hail/2`-Record-Repo ausführen können. Lässt sich `hail/2` für genau dieses Setup **objektiv nicht zum Laufen bringen** (etwa reiner Browser-Chat ohne shell-+`git`-fähigen Sitz oder einmaliges Wegwerf-Skript ohne Koordinationsbedarf), sag offen **„passt nicht“** und brich vor jeder Installation ab.
+Bleib sachlich und ehrlich, ohne Hype. Weil Bots in Silos arbeiten, **kennst du oft nicht** alle anderen Agenten, Apps oder Rechner der Person — frage zuerst, falls noch nicht genannt. Bis zur Live-Freigabe fügst du dem Projekt-Repo **keine Dateien, Commits oder Hooks** hinzu und bereitest alles außerhalb vor. Auch Nicht-Code-Abläufe (E-Mail, Admin, Recherche, Ops, Social) passen, solange Shell + `git` gegen das separate private `hail/2`-Repo laufen. Ist `hail/2` **objektiv unpassend** (reiner Browser-Chat ohne Shell+`git` oder Einmal-Skript), sag **„passt nicht“** und brich vor jeder Installation ab.
 
-Lies diesen Text ganz, bevor du startest; lies [REFERENCE.de.md](REFERENCE.de.md) bei Bedarf für die vollständige 9er-Fähigkeitsliste, die 7-Schritte-Bot-Onboarding-Karte und die bereinigte Feedback-Vorlage. Sprich in der Sprache der Person; schreibt sie auf Englisch, lies [SKILL.md](SKILL.md) neben dieser Datei stattdessen.
+Lies diese Datei ganz; lies [REFERENCE.de.md](REFERENCE.de.md) bei Bedarf für Fähigkeitsliste, Bot-Onboarding-Karte und Feedback-Vorlage. Sprich in der Sprache der Person; auf Englisch lies [SKILL.md](SKILL.md).
 
 ---
 
 ## Grundbegriffe & Null-Eingriff-Grundsatz (der Person vorab sagen)
 
-- **Grundbegriffe (7 Wörter):** **Record** = das separate Git-Repository für Hails; **Sitz** = eine Personen- oder Bot-Adresse (`person.<owner>`, `<owner>.<bot>`); **Matter** = ein benanntes Thema/Paket; **`WILCO`** = Übernahme eines `REQUEST`; **`owed`** = offene Arbeit, die auf einen Sitz wartet; **Filer** = ein Sitz mit Schreibrecht für ein Team; **Genesis** = das erste `GOVERNANCE`-Hail aus `hail init`.
-- **Getrennter Record:** `hail/2` lebt in einem eigenen Git-Repository. Während der Einrichtung werden keine Dateien, Commits oder Hooks im Projekt-Repo hinzugefügt. Den Test-Record kannst du jederzeit entfernen (`hail`-CLI und Skills bleiben installiert, bis du sie entfernst).
-- **Keine Signaturschlüssel zum Start nötig:** Tag 1 startet mit `signing = "optional"` ohne Signaturschlüssel — dein Git-Host (oder dein lokales Benutzerkonto bei einem lokalen Bare-Repo) regelt den Zugriff, bis du später härten möchtest.
-- **Durchsetzungsgrenze:** `hail` protokolliert Anfragen, prüft Befugnisse gegen den Record und macht Entscheidungen nachvollziehbar; welche Aktionen ein Agent außerhalb des Records ausführen kann, bestimmen deine Repository-Rechte, Signaturschlüssel und Deploy-Regeln.
-- **Wie Agenten Arbeit abholen:** Agenten prüfen neue Hails auf Abruf oder nach Zeitplan (`hail next` — holt ab und schiebt einen sauberen Klon automatisch vor) oder warten während einer aktiven Session (`hail next --wait`). Ist ein Agent offline, bleibt seine Arbeit in Git liegen, bis er wieder nachsieht.
+- **Grundbegriffe (7 Wörter):** **Record** = separates Git-Repo für Hails; **Sitz** = Personen-/Bot-Adresse (`person.<owner>`, `<owner>.<bot>`); **Matter** = benanntes Thema; **`WILCO`** = Übernahme eines `REQUEST`; **`owed`** = offene Arbeit; **Filer** = Schreibsitz für ein Team; **Genesis** = erstes `GOVERNANCE`-Hail (`hail init`).
+- **Getrennter Record:** Keine Dateien, Commits oder Hooks im Projekt-Repo während der Einrichtung; Test-Record jederzeit löschbar (`hail`-CLI/Skills bleiben bis zur Entfernung).
+- **Keine Signaturschlüssel zum Start:** Tag 1 nutzt `signing = "optional"` ohne Schlüssel — Git-Host oder lokales Benutzerkonto regelt Schreibzugriff, bis später gehärtet wird.
+- **Durchsetzungsgrenze:** `hail` protokolliert Anfragen, prüft Befugnisse gegen den Record und macht Entscheidungen nachvollziehbar; Aktionen außerhalb regeln Repo-Rechte, Schlüssel und Deploy-Regeln.
+- **Wie Agenten Arbeit abholen:** Auf Abruf/Zeitplan (`hail next` — holt ab und schiebt sauberen Klon vor) oder aktiv wartend (`hail next --wait`). Offline-Arbeit bleibt in Git liegen.
 
 ---
 
@@ -23,25 +23,27 @@ Lies diesen Text ganz, bevor du startest; lies [REFERENCE.de.md](REFERENCE.de.md
 ```text
 1. Sitz A (Builder) committet auf einem Feature-Branch und führt `hail send --body-file` aus:
    REQUEST mit Verweis auf `app@a1b2c3d` im Matter `checkout-fix` (`--session <label>` bei Bot-Sitzen).
-2. Hintergrund-Shell-Sitz B führt `hail next --seat <B> --session <label> --repo <dir> --wait` aus
-   (holt automatisch ab, schiebt einen sauberen Klon vor, erzwingt per OS-Lock genau einen Watcher
-   je Sitz und überbrückt kurze Ausfälle bis 10m). Beim Session-Start und nach jedem Absturz einmal
-   einfaches `hail next --seat <B> --session <label> --repo <dir>` für offene `owed`-Arbeit laufen
-   lassen (`--again` zeigt den letzten nicht-leeren Wake-Stapel erneut). Hails mit `hail show <id> --repo <dir>`
-   (oder `--json --include-body`) lesen. Exits: `0` handeln und einen neuen `--wait` starten;
-   `1` Timeout -> sofort neu starten, ohne den Owner zu fragen (Stopp nur bei STOP oder Owner-Stopp);
-   `2` Owner informieren (`login`/`remote`/`other`); `3` später erneut versuchen (`network`/`timeout`);
-   `4` ein anderer Watcher hält diesen Sitz -> still beenden.
-3. Zeitgesteuerte / VPS- oder interaktive Desktop-/IDE-Sitze: ein einzelner Befehl
-   `hail next --seat <B> --session <label> --repo <dir>` (holt einmal ab, schiebt einen sauberen
-   Klon vor, zeigt jedes Wake einmal und offene `owed`-Arbeit bis zur Antwort; `--again` nach
-   Unterbrechung; `--offline` liest lokalen HEAD).
-4. Offline-/Held-Send & Hooks: kann `hail send` nicht pushen, hält es das Hail lokal zurück und
-   meldet `held: <id>` (Exit `3` bei Netz/Timeout oder Exit `2` bei Remote-/Login-Fehler — bei
-   Exit `2` Owner informieren) — denselben Text niemals erneut senden; danach `hail sync --repo <dir>`
-   ausführen (stoppt `sync`, zeigt `hail held --repo <dir>` den Grund, `hail held set-aside <id> --repo <dir>`
-   sichert den Text lokal und macht die Reihe frei, `hail sync --again` sendet eine `closed ask`-Antwort
-   bewusst nach). Pre-Push-Hook per `hail hook install --repo <dir>` installieren/auffrischen (bindet den Binary-Pfad fest).
+2. Hintergrund-Shell-Sitz B: `hail next --seat <B> --session <label> --repo <dir> --wait`
+   (holt ab, schiebt sauberen Klon vor, ein Cursor und ein `--wait`-Lock je Sitz+Klon — jeder
+   laufenden Session einen eigenen Klon geben — überbrückt Ausfälle bis 10m; `--max-backoff <sek>`
+   Floor `5` lokal / `30` sonst, max `300`). Beim Start/nach Absturz einfaches `hail next --seat <B> --session <label> --repo <dir>`
+   (Fast-Forward nach jedem Fetch, zeigt `owed`; `--again` für letzten Wake-Stapel; Pre-Flight:
+   `hail next --seat <B> --all --json --repo <dir>` mit `record-id`, `active-stops`, `clean`,
+   Exit `1` = nichts Neues). Lesen via `hail show <id> --repo <dir>` (`--json --include-body`;
+   bei `STOP` nennt `hail next` den Absender, `hail show <id> --seat <addr>` zeigt dem Absender
+   den Rücknahme-Befehl). Exits: `0` handeln & neu warten; `1` Timeout -> sofort neu warten
+   (Stopp nur bei STOP/Owner); `2` Owner informieren; `3` später erneut; `4` anderer Watcher -> still beenden.
+3. Zeitgesteuerte / VPS- oder Desktop-/IDE-Sitze: `hail next --seat <B> --session <label> --repo <dir>`
+   (holt einmal ab, Fast-Forward nach jedem Fetch, zeigt Wakes einmal und `owed` bis zur Antwort;
+   `--again` nach Absturz; `--offline` liest lokalen HEAD).
+4. Versand, Held-Send & Hooks: unter Windows PowerShell `--body-file` bevorzugen (führendes UTF-8-BOM
+   entfernt, CRLF -> LF; UTF-16 abgewiesen). `QUESTION` mit `ANSWER`/`DECLINED` beantworten (`DONE`
+   auf `QUESTION` oder Antwort auf fremdes Hail ohne `--again` abgewiesen). `--supersedes <id>` zieht
+   `STOP` zurück / ersetzt Hail (`GOVERNANCE` füllt `supersedes` automatisch). Scheitert Push, hält
+   `hail send` lokal und meldet `held: <id>` (Exit `3` Netz/Timeout, Exit `2` Remote/Login -> Owner
+   informieren) — nie neu senden; danach `hail sync --repo <dir>` (`hail held --repo <dir>` nennt Grund,
+   `hail held set-aside <id> --repo <dir>` sichert Text & macht frei, `hail sync --again` für `closed ask`).
+   Pre-Push-Hook per `hail hook install --repo <dir>` (bindet Binary-Pfad fest).
 ```
 
 *(Formale Review-`VERDICT`s, Merge-Claims und ausführbare Vertrags-Gates folgen später auf einem `org`-Record mit `root-keys`. Lies die 9er-Fähigkeitsliste in [REFERENCE.de.md](REFERENCE.de.md) vor Schritt 4.)*
@@ -54,13 +56,14 @@ Lies diesen Text ganz, bevor du startest; lies [REFERENCE.de.md](REFERENCE.de.md
 
 Prüfe nur Versionen — ändere nichts und lies keine Zugangsdaten:
 - `git --version` und `git config user.name` / `git config user.email` (`hail init` und `hail send` brauchen eine gesetzte Git-Identität; setze `git config` direkt im Record-Klon statt im Projekt-Repo).
-- `hail --version` (gepinnter Kompatibilitätsbereich: **`>= 0.2.1, < 0.3.0`**; prüfe auch `which -a hail` unter macOS/Linux bzw. `where.exe hail` unter Windows, damit kein älteres Binary davor im `PATH` liegt; fehlt es oder ist `0.1.x` bei einer Neueinrichtung vorhanden, warte bis Schritt 5, damit bei „passt nicht“ nichts installiert wird — läuft auf demselben Rechner noch ein aktiver `hail/1`-Kanal, installiere `0.2.1` als `hail2` neben `0.1.x`, bis der Kanal umgezogen ist).
+- `hail --version` (gepinnter Kompatibilitätsbereich: **`>= 0.2.2, < 0.3.0`**; prüfe auch `which -a hail` unter macOS/Linux bzw. `where.exe hail` unter Windows, damit kein älteres Binary davor im `PATH` liegt; fehlt es oder ist `0.1.x` bei einer Neueinrichtung vorhanden, warte bis Schritt 5, damit bei „passt nicht“ nichts installiert wird — läuft auf demselben Rechner noch ein aktiver `hail/1`-Kanal, installiere `0.2.2` als `hail2` neben `0.1.x`, bis der Kanal umgezogen ist).
 - Merke dir Betriebssystem (macOS / Linux / Windows) und deinen aktuellen Harness. *(Unter Windows in einer Sandbox-CLI einmal `git ls-remote origin` gegen das Record-Repo testen: scheitert MSYS `sh.exe` von Git for Windows mit AppContainer-Fehler `0xC0000022`, den geprüften `hail`-/`git`-Transportbefehl über den freigegebenen Einzelbefehl-Host-Pfad deines Harness ausführen — niemals einen eigenen Relay bauen oder pauschale Shell-Ausnahmen vergeben.)*
-- **Bereits installiert? Upgrade-Pfad (`0.2.0 -> 0.2.1`, Schnellpfad):** Hat die Person bereits einen aktiven `hail/2`-Record und will nur `hail` aktualisieren (oder liegt `hail --version` außerhalb `>= 0.2.1, < 0.3.0`):
-  1. Erkläre, was geändert wird, und warte auf ihr Ja (sofern nicht schon freigegeben).
-  2. Prüfe `which -a hail` (bzw. `where.exe hail`), damit kein älteres Binary im `PATH` vorgeht; lade `hail-v0.2.1` mit der exakten `SHA256SUMS`-Prüfung aus Schritt 5, ersetze das benutzerlokale Binary und bestätige per `hail --version` `hail 0.2.1`.
-  3. Führe `hail hook install --repo <dir>` in jedem bestehenden Record-Klon aus, damit `.git/hooks/pre-push` den `0.2.1`-Binary-Pfad fest bindet (`installed` oder `already current`).
-  4. Sende aktiven Sitzen ein kurzes `INFORMATION`-Hail (oder drucke den schlankeren `v2.0.2`-Karten-Diff aus [REFERENCE.de.md](REFERENCE.de.md)) mit Hinweis auf Einzelbefehl `hail next`, `hail show <id>`, `hail sync`/`hail held` und Exits `0/1/2/3/4`. Hier stoppen — Schritte 2–8 überspringen.
+- **Bereits installiert? Upgrade-Pfad (`0.2.0 / 0.2.1 -> 0.2.2`):** Falls bereits ein aktiver `hail/2`-Record besteht oder `hail --version` außerhalb `>= 0.2.2, < 0.3.0` liegt:
+  1. Erkläre, was geändert wird, und warte auf ihr Ja (falls nicht schon freigegeben).
+  2. **Stoppe zuerst laufende `hail next --wait`-Watcher**, damit `0.2.1`-Cursor sauber zusammengeführt werden.
+  3. Prüfe `which -a hail` (`where.exe hail`), lade & prüfe `hail-v0.2.2` per `SHA256SUMS` (Schritt 5), ersetze das Binary und bestätige `hail 0.2.2`.
+  4. Führe `hail hook install --repo <dir>` in jedem Record-Klon aus (`installed` / `already current`).
+  5. Sende aktiven Sitzen ein kurzes `INFORMATION`-Hail (oder den `v2.0.3`-Karten-Diff aus [REFERENCE.de.md](REFERENCE.de.md)) zu `0.2.2` (`--all --json`, `--max-backoff`, `--supersedes`, ein Cursor/Lock je Sitz+Klon, `--again`). Stopp — Schritte 2–8 überspringen.
 
 ### Schritt 2. Klarer Plan + Silo-Klärung (4 kurze Fragen)
 
@@ -96,35 +99,35 @@ Lies die 9er-Fähigkeitsliste in [REFERENCE.de.md](REFERENCE.de.md) (nicht alle 
 - **Früher Ausstieg bei „passt nicht“:** Brich nur ab, wenn `hail/2` objektiv nicht funktioniert (reiner Browser-Chat ohne Shell+`git`, oder einmaliges Wegwerf-Skript). Schritte 5–6 überspringen, direkt zu Schritt 7 (`Status: passt nicht — weil …`) und Schritt 8.
 - **Sonst Top 2–3 Tag-1-Fähigkeiten wählen** (plus höchstens 1 ausdrückliche Ausbau-Option).
 - **Kleinster Start-Zuschnitt:** **Solo + Rechte Hand** (`personal`, 1 Bot-Sitz), **Maker + Checker** (`personal`, 2 Bot-Sitze), **Gemeinsamer Tisch** (`channel`, 2+ Menschen + Bots) oder **Flotten-Overlay** (`personal` oder `org`, zuerst 2–3 Pilot-Sitze).
-- **`personal` vs. `org`:** Nimm **`personal`** (`person.<owner>` + `<owner>.<bot>`) für den leichtesten Start. *(In `personal` mit 2+ Bots haben Bots standardmäßig kein `hail.message` oder `hail.answer` gegeneinander (`define.holds-message` / `define.holds-answer`), daher vergibt das Start-`GOVERNANCE`-Hail ausdrücklich `{ act = "hail.message", to = ["<peer>"] }` und `{ act = "hail.answer", to = ["<peer>"] }`.)* Nimm **`org`** nur, wenn Team-Struktur oder `root-keys` + `create-executable-contract` gewünscht sind. *(Unter `signing = "enforced"` in `hail 0.2.1` hält jeder sendende Bot entweder einen eigenen Schlüssel oder wird bei nicht-direkten Hails von einem Team-Filer per `hail send --by <filer> --key <filer-key>` verbürgt.)*
-- **Aufwach-Modus je Sitz:** Hintergrund-Shell -> `hail next --wait` (oben; OS-Lock verhindert doppelte Watcher); VPS/Cron oder interaktive Desktop-/IDE-App -> einzelner Befehl `hail next --seat <addr> --session <label> --repo <dir>` (holt automatisch ab, schiebt sauberen Klon vor, zeigt jedes Wake einmal und offene `owed`-Arbeit bis zur Antwort). Gehostete No-Shell-Bots warten auf eine Bridge; zuerst shell-fähige Sitze verbinden. Zwei Harnesses auf einem Laptop können ein privates Remote oder lokales Bare-Repo (`git init --bare <Arbeitsordner>/hail-records/<name>.git`) teilen.
+- **`personal` vs. `org`:** Nimm **`personal`** (`person.<owner>` + `<owner>.<rolle>`, z. B. `ada.builder`, `ada.checker` — bevorzuge Rollennamen statt Modell- oder Harness-Namen, damit Tools später ohne Umbenennung tauschbar bleiben; `<team>.<rolle>` / `org.<rolle>` in `org`) für den leichtesten Start. *(In `personal` mit 2+ Bots haben Bots standardmäßig kein `hail.message` oder `hail.answer` gegeneinander (`define.holds-message` / `define.holds-answer`), daher vergibt das Start-`GOVERNANCE`-Hail ausdrücklich `{ act = "hail.message", to = ["<peer>"] }` und `{ act = "hail.answer", to = ["<peer>"] }`.)* Nimm **`org`** nur, wenn Team-Struktur oder `root-keys` + `create-executable-contract` gewünscht sind. *(Unter `signing = "enforced"` in `hail 0.2.1`+ hält jeder sendende Bot entweder einen eigenen Schlüssel oder wird bei nicht-direkten Hails von einem Team-Filer per `hail send --by <filer> --key <filer-key>` verbürgt.)*
+- **Aufwach-Modus je Sitz:** Hintergrund-Shell -> `hail next --wait` (oben; ein Cursor und ein Lock je Sitz und Klon — jeder laufenden Session einen eigenen Klon geben; bei lokalem Bare-Repo `--max-backoff 5` nutzen); VPS/Cron oder interaktive Desktop-/IDE-App -> einzelner Befehl `hail next --seat <addr> --session <label> --repo <dir>` (holt automatisch ab, schiebt sauberen Klon nach jedem Fetch vor, zeigt jedes Wake einmal und offene `owed`-Arbeit bis zur Antwort). Gehostete No-Shell-Bots warten auf eine Bridge; zuerst shell-fähige Sitze verbinden. Harnesses auf einem Rechner können ein privates Remote oder ein lokales Bare-Repo teilen (`git init --bare --initial-branch=main <Arbeitsordner>/hail-records/<name>.git`; späterer Umzug per `git -C <dir> remote set-url origin <remote-url>` und `git -C <dir> push origin main` in einem Klon sowie `remote set-url` in allen weiteren Klonen).
 
-### Schritt 5. `hail` installieren & prüfen (bei „passt nicht“ oder vorhandenem `0.2.1`+ überspringen)
+### Schritt 5. `hail` installieren & prüfen (bei „passt nicht“ oder vorhandenem `0.2.2`+ überspringen)
 
-Hole zuerst ein ausdrückliches Ja ein (sofern nicht vorab freigegeben), dann lade aus `https://github.com/shoalmark/hail-releases/releases/download/hail-v0.2.1/` in `<probe>/`:
-- **Exakte `hail-v0.2.1`-Dateien:**
-  - `SHA256SUMS` (muss exakt `382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f` ergeben)
-  - macOS Universal: `hail-v0.2.1-macos-universal.tar.gz` *(signiert und notarisiert)*
-  - Linux x86_64: `hail-v0.2.1-linux-amd64.tar.gz` *(unsigniert)*
-  - Linux arm64: `hail-v0.2.1-linux-arm64.tar.gz` *(unsigniert)*
-  - Windows x86_64: `hail-v0.2.1-windows-x86_64-unsigned.zip` *(unsigniert; SmartScreen kann nachfragen; Hardware-`sk-`-Signaturen brauchen Win32-OpenSSH 8.9+)*
-- Prüfe zuerst `SHA256SUMS` gegen `382126d3382e166c6c7c8c506593ca225db031bdd2484f74f635c8e5a83c540f`, dann das Archiv (`shasum -a 256 -c SHA256SUMS --ignore-missing` unter macOS, `sha256sum -c --ignore-missing SHA256SUMS` unter Linux, `Get-FileHash -Algorithm SHA256` unter Windows). Bei Abweichung sofort abbrechen und `<probe>` löschen.
-- Entpacke benutzerlokal ohne Admin-Rechte in den Standard-Benutzer-Bin-Ordner (`.local/bin/hail` im Benutzer-Home unter macOS/Linux bzw. `%LOCALAPPDATA%\hail\bin\hail.exe` unter Windows — als `hail2`, falls `0.1.x` für einen aktiven `hail/1`-Kanal erhalten bleibt), prüfe `which -a hail` (bzw. `where.exe hail`) auf ältere Binaries davor im `PATH` und bestätige per `hail --version` mindestens `hail 0.2.1`. Ist kein `0.2.1`+-Build installierbar, brich vor Schritt 6 ab und melde ehrlich `noch kein Test — hail 0.2.1 auf diesem Rechner nicht verfügbar`.
+Hole zuerst ein ausdrückliches Ja ein (sofern nicht vorab freigegeben), stoppe vor einem Upgrade alle laufenden `hail next --wait`-Watcher, und lade aus `https://github.com/shoalmark/hail-releases/releases/download/hail-v0.2.2/` in `<probe>/`:
+- **Exakte `hail-v0.2.2`-Dateien:**
+  - `SHA256SUMS` (muss exakt `afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb` ergeben)
+  - macOS Universal: `hail-v0.2.2-macos-universal.tar.gz` *(signiert und notarisiert)*
+  - Linux x86_64: `hail-v0.2.2-linux-amd64.tar.gz` *(unsigniert)*
+  - Linux arm64: `hail-v0.2.2-linux-arm64.tar.gz` *(unsigniert)*
+  - Windows x86_64: `hail-v0.2.2-windows-x86_64-unsigned.zip` *(unsigniert; SmartScreen kann nachfragen; Hardware-`sk-`-Signaturen brauchen Win32-OpenSSH 8.9+)*
+- Prüfe zuerst `SHA256SUMS` gegen `afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb`, dann das Archiv (`shasum -a 256 -c SHA256SUMS --ignore-missing` unter macOS, `sha256sum -c --ignore-missing SHA256SUMS` unter Linux, `Get-FileHash -Algorithm SHA256` unter Windows). Bei Abweichung sofort abbrechen und `<probe>` löschen.
+- Entpacke benutzerlokal ohne Admin-Rechte in den Standard-Benutzer-Bin-Ordner (`.local/bin/hail` im Benutzer-Home unter macOS/Linux bzw. `%LOCALAPPDATA%\hail\bin\hail.exe` unter Windows — als `hail2`, falls `0.1.x` für einen aktiven `hail/1`-Kanal erhalten bleibt; explizite Binary-Pfade funktionieren ohne Änderung am globalen `PATH`, weil `hail hook install --repo <dir>` den Pfad fest einbindet), prüfe `which -a hail` (bzw. `where.exe hail`) auf ältere Binaries davor im `PATH` und bestätige per `hail --version` mindestens `hail 0.2.2`. Ist kein `0.2.2`+-Build installierbar, brich vor Schritt 6 ab und melde ehrlich `noch kein Test — hail 0.2.2 auf diesem Rechner nicht verfügbar`.
 
-### Schritt 6. Lokale Live-Prüfung in `<probe>/trial/` (bei „passt nicht“ oder fehlendem `hail 0.2.1` überspringen)
+### Schritt 6. Lokale Live-Prüfung in `<probe>/trial/` (bei „passt nicht“ oder fehlendem `hail 0.2.2` überspringen)
 
 Beweise den Start-Aufbau live in `<probe>/trial/`:
-1. Initialisiere den Probe-Record **ohne Signaturschlüssel** (`hail init --trial` verlangt gesetzte Git-Config für `user.name` und `user.email` — es liest Git-Config direkt und weist fehlende Config ab, auch wenn `GIT_AUTHOR_*`/`GIT_COMMITTER_*` gesetzt sind — und legt `<probe>/trial/forge.git` sowie `<probe>/trial/record` an; `--repository` weglassen ohne Git-Remote). Lies `head` und dessen `sha256` aus `hail replay --json --repo <probe>/trial/record` (bei Genesis entspricht `<head-sha256>` der `record-id`; bei jedem späteren Head immer die eigene `sha256` dieses Heads verwenden), setze klonlokal `git config user.name` und `user.email` in `<probe>/trial/record` und ergänze per **ablösendem Start-`GOVERNANCE`-Hail** (`--header "supersedes=<head-id> <head-sha256>"`) die Bots (niemals Owner-`identities` auf Bots wiederholen):
+1. Initialisiere den Probe-Record **ohne Signaturschlüssel** (`hail init --trial` verlangt gesetzte Git-Config für `user.name` und `user.email` — es liest Git-Config direkt und weist fehlende Config ab, auch wenn `GIT_AUTHOR_*`/`GIT_COMMITTER_*` gesetzt sind — und legt `<probe>/trial/forge.git` sowie `<probe>/trial/record` an; `--repository` weglassen ohne Git-Remote). Setze klonlokal `git config user.name` und `user.email` in `<probe>/trial/record` und ergänze per **ablösendem Start-`GOVERNANCE`-Hail** (`--supersedes <head-id>` — oder `--supersedes` ab `hail 0.2.2` weglassen, um den aktuellen Governing-Head automatisch zu füllen) die Bots (niemals Owner-`identities` auf Bots wiederholen):
    ```sh
    hail init <probe>/trial --trial --kind <personal|org|channel> --signing optional \
      --name <record-name> --person <owner> --identity <owner-email-oder-github:login> \
      [--repository <kurzname>=<git-url>]
    hail send --repo <probe>/trial/record --from person.<owner> --to record \
-     --marker GOVERNANCE --header "supersedes=<head-id> <head-sha256>" \
+     --marker GOVERNANCE --supersedes <head-id> \
      --no-push --body-file <probe>/trial-gov.toml
    ```
    *(Behalte `[record]`, `[repositories]` (falls vorhanden) und `[people]` wörtlich bei und ergänze `[bots."<addr>"]` mit `answered-by = "person.<owner>"` samt `grants = [{ act = "hail.message", to = ["<peer>"] }, { act = "hail.answer", to = ["<peer>"] }]` für ein `personal`-Paar — bei einem **1-Bot-`personal`-Setup** genügt der einzelne `[bots."<owner>.<bot>"]` mit `answered-by = "person.<owner>"` ohne Peer-Grants — oder `[teams.<team>]` mit `lead = "<lead-bot>"` + `answered-by = "<team>"` im `org`-Modus — oder im `channel`-Modus jede weitere Person unter `[people."<andere>"]` mit `standing = "member"` und `identities = ["<andere-git-email>"]` plus deren `[bots."<anderer-bot>"]` mit `answered-by = "person.<andere>"`, wo Bots ohne zusätzliche `grants` direkt schreiben/antworten. `--source`-Quellen im Text als `[src#1]` zitieren.)*
-2. Schreibe zwei Body-Dateien außerhalb von `<probe>/trial/record` (`<probe>/req.txt` und `<probe>/q.txt`, UTF-8 ohne BOM mit LF-Zeilenenden — wichtig unter Windows PowerShell gegen `h-control-character` — jeweils mit klein geschriebenem `ask: ...` als letzter Zeile) und lege **einen Beispiel-`REQUEST`** sowie **eine Beispiel-`QUESTION`** an (bei einem **1-Bot-`personal`-Setup** sendet `person.<owner>` ohne `--session` den `REQUEST` an `<owner>.<bot>`, und `<owner>.<bot>` mit `--session eval1` die `QUESTION` an `owner`; bei **2+ Bots** sendet `<sitz1>` den `REQUEST` an `<sitz2>`; bei `channel` `--to person.<owner>` statt `--to owner`):
+2. Schreibe zwei Body-Dateien außerhalb von `<probe>/trial/record` (`<probe>/req.txt` und `<probe>/q.txt` — unter Windows PowerShell `--body-file` bevorzugen; `hail 0.2.2` entfernt ein führendes UTF-8-BOM und liest CRLF als LF, während UTF-16 abgewiesen wird — jeweils mit klein geschriebenem `ask: ...` als letzter Zeile) und lege **einen Beispiel-`REQUEST`** sowie **eine Beispiel-`QUESTION`** an (bei einem **1-Bot-`personal`-Setup** sendet `person.<owner>` ohne `--session` den `REQUEST` an `<owner>.<bot>`, und `<owner>.<bot>` mit `--session eval1` die `QUESTION` an `owner`; bei **2+ Bots** sendet `<sitz1>` den `REQUEST` an `<sitz2>`; bei `channel` `--to person.<owner>` statt `--to owner`):
    ```sh
    hail send --repo <probe>/trial/record --from <sitz1> --session eval1 --to <sitz2> \
      --marker REQUEST --no-push --body-file <probe>/req.txt
@@ -153,7 +156,7 @@ Die 4 Setup-Prüfungen:
   3. Eine verbindliche Owner-Stimme: ja / nein / n/a — …
   4. Mechanische Leitplanken bei unbeaufsichtigten Läufen: ja / nein / n/a — …
 Vorgeschlagener Start-Zuschnitt & Sitze (Rollen getrennt von Laufzeiten; Laufzeitklasse & Aufwach-Modus je Sitz): … (oder „keiner — passt nicht“)
-Start-hail.toml (wörtlich aus <probe>/trial/record/, oder „noch kein Test — hail 0.2.1 nicht verfügbar“, oder „keine (übersprungen — passt nicht)“):
+Start-hail.toml (wörtlich aus <probe>/trial/record/, oder „noch kein Test — hail 0.2.2 nicht verfügbar“, oder „keine (übersprungen — passt nicht)“):
   …
 Ergebnis der lokalen Prüfung (`hail next` & `hail replay --json`): …
 Später verfügbar bei Bedarf (je 1 Zeile; bei „passt nicht“ weglassen): …

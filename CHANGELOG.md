@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.0.3 — 2026-12-21
+
+### shoalmark 2.0.0
+
+- Unchanged from `v2.0.0`.
+
+### hail 2.0.3
+
+- Pinned the `hail` plugin (`v2.0.3`) to `hail 0.2.2` (`>= 0.2.2, < 0.3.0`; `SHA256SUMS`
+  `afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb`; `hail-v0.2.2-linux-amd64.tar.gz` `92bf1309eac90e157189cdd944836ee40d05da11baadd90b2ba1db84d39af98b`) and
+  adopted `hail 0.2.2`'s CLI ergonomics and safety guards alongside field operational patterns across
+  `install-hail` (EN + DE), `create-channel`, `join-channel`, `tune-hail`, and `harden-channel` (keeping the
+  five-skill footprint at 117 description words and slim Bot Onboarding Cards):
+  - **`hail 0.2.2` CLI adoption (EN + DE):** read `hail next --json` by key (`record-id`, `active-stops`, `clean`)
+    and read-only pre-flight `hail next --seat <address> --all --json` (exit `1` = nothing new); `--max-backoff`
+    on `hail next --wait` for local records (floor `5` local, `30` otherwise, max `300`); `hail send --supersedes <id>`
+    (auto-filled on `GOVERNANCE`) and `STOP` sender/withdrawal hints (`hail next` + `hail show <id> --seat <addr>`);
+    leading UTF-8 BOM + CRLF accepted on `--body-file`/`--stdin` (UTF-16 refused; `--body-file` advised on Windows
+    PowerShell); `--again` required for answers from a non-addressee or `DONE` on a `QUESTION`; one cursor and one
+    `--wait` lock per seat and clone (give each running session its own clone); plain `hail next` fast-forwards a
+    clean branch after every fetch; stop running `hail next --wait` watchers before installing `0.2.2`; bare `--re <id>`
+    on `hail replay --holds`.
+  - **Uniform `<home>.<role>` seat naming (`create-channel`, `install-hail` EN + DE):** use `<owner>.<role>` for
+    personal/channel bots (`ada.builder`, `ada.checker`) and `<team>.<role>` / `org.<role>` in `org` records,
+    preferring role names over model or harness names so tools can be swapped without renaming seats.
+  - **Hub-and-spoke anti-loop `hail.toml` topology recipe (`create-channel`, `tune-hail`):** for a 1-coordinator +
+    2+ worker `personal` record, grant the coordinator `hail.message` + `hail.answer` toward workers and grant workers
+    `hail.answer` toward the coordinator alone (omitting `hail.message`) so `define.holds-message` blocks worker-to-worker
+    loops; document `hail replay --holds` usage (do not gate owner replies on bare `--holds`).
+  - **Local bare Git repo quickstart (`create-channel`, `install-hail` EN + DE):** initialize a single-machine bare
+    record with `git init --bare --initial-branch=main <path>` (zero cloud host or SSH keys on Day 1); move to a private
+    remote later with `git -C <dir> remote set-url origin <remote-url>` and `git -C <dir> push origin main` in one clone,
+    plus `remote set-url` in each other clone.
+  - **Headless verification & explicit-path notes (`install-hail` EN + DE, `REFERENCE` EN + DE):** never rely on a
+    headless wrapper CLI's exit code `0` alone — confirm empty stdout from `hail held --repo <dir>` alongside
+    `hail replay --json --repo <dir>` (or replay after `hail next` / on a bare repo); note explicit binary paths work
+    without changing global `PATH` because `hail hook install` pins the binary path.
+
 ## 2.0.2 — 2026-12-20
 
 ### shoalmark 2.0.0
