@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.0.4 — 2026-12-25
+
+### shoalmark 2.0.0
+
+- Unchanged from `v2.0.0`.
+
+### hail 2.0.4
+
+- Raised the `hail` plugin (`v2.0.4`) floor to `hail 0.2.3` (`>= 0.2.3, < 0.3.0`; `SHA256SUMS`
+  `3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694`; `hail-v0.2.3-linux-amd64.tar.gz`
+  `1b401bdd85d2539bd4625fadbf0af10d1733fd4438bc488f1cd35da8b9c931a6`) — `hail 0.2.2` and earlier stop reading a record
+  near 2,000 commits — and taught `hail 0.2.3` across `install-hail` (EN + DE), `create-channel`, `join-channel`,
+  `tune-hail`, and `harden-channel` (keeping the five-skill footprint at 117 description words and slim Bot Onboarding
+  Cards):
+  - **Every binary reading a long record needs `0.2.3`:** upgrade every sender, every clone's pre-push hook
+    (`hail hook install --repo <dir>`), every watcher, and any app binary together; `hail`'s own git calls run with
+    hooks off (running hail's range check in-process when installed; plain `git push` still runs hooks).
+  - **Pre-sign guards on `--preview`, `send`, and `seal`:** `hail send --preview` prints `again (--again): pass` and
+    `held (hail held, hail sync): pass` (or `refused` with the reason) before any signature, and `hail seal` runs the
+    same guards before its sheet.
+  - **Held-queue refusal on pushing sends:** a send that would push is refused while earlier hails are held
+    (`held: <n> earlier hails wait; see hail held, then hail sync`, exit `1`); `--no-push` still adds to the queue.
+  - **Local/unpushed record limit:** in a record with no remote (or never pushed), send with `--no-push`; a branch
+    tracking no remote branch still reads ranges whole and hits the ~2,000-commit limit.
+  - **Kept-objects cache & Unix askpass:** readings cache verified git objects in `hail-kept/objects-v1` (never
+    committed or pushed; 64 MiB cap; `HAIL_KEPT=off` disables it); on Unix, `SSH_ASKPASS` and `SSH_ASKPASS_REQUIRE`
+    reach `ssh` and `ssh-keygen` for a passphrase without a terminal.
+  - **`hail catch-up` ergonomics:** `hail catch-up` without `--seat` defaults to the single person on a personal record
+    (and reads the record before asking for `--seat`); `"stands held"` is documented in `hail check`.
+
 ## 2.0.3 — 2026-12-21
 
 ### shoalmark 2.0.0

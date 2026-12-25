@@ -1,7 +1,7 @@
 ---
 name: install-hail
 description: "Install, set up, or update hail/2 so your agents connect across apps and machines without copy-paste. Use to start or upgrade hail/2 cleanly."
-compatibility: "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.2 or later. Works on macOS, Linux, and Windows."
+compatibility: "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.3 or later. Works on macOS, Linux, and Windows."
 ---
 
 # Install hail/2: a clean setup for your Owner
@@ -47,15 +47,20 @@ Read this whole file before starting; read [REFERENCE.md](REFERENCE.md) on deman
    clone after every fetch, shows each wake once and open `owed` until answered; `--again` recovers
    an interrupted batch; `--offline` reads local HEAD).
 4. Sending, offline/held send & hooks: prefer `--body-file` on Windows PowerShell (leading UTF-8
-   BOM is dropped and CRLF normalized to LF; UTF-16 is refused). Answer a `QUESTION` with `ANSWER`
-   or `DECLINED` (`DONE` on a `QUESTION`, or answering a hail not addressed to you, is refused
-   unless `--again`). Use `--supersedes <id>` to withdraw a `STOP` or supersede a hail (`GOVERNANCE`
-   auto-fills `supersedes`). If `hail send` cannot push it holds the hail locally and prints
-   `held: <id>` (exit `3` on network/timeout, or exit `2` on remote/login faults — tell Owner on
-   exit `2`) — never re-send the same text; once ready run `hail sync --repo <dir>` (if `sync`
-   stops, `hail held --repo <dir>` says why, `hail held set-aside <id> --repo <dir>` keeps its
-   body and frees the line, and `hail sync --again` pushes a `closed ask` answer). Install or
-   refresh the pre-push hook with `hail hook install --repo <dir>` (pins the binary path).
+   BOM dropped, CRLF -> LF; UTF-16 refused). Answer a `QUESTION` with `ANSWER`/`DECLINED` (`DONE`
+   on a `QUESTION`, or answering a hail not to you, is refused unless `--again`). `--preview` runs
+   guards before signing (`again (--again): pass`, `held (hail held, hail sync): pass`); a pushing
+   send is refused while hails wait (`held: <n> earlier hails wait; see hail held, then hail sync`,
+   exit `1`; `--no-push` queues; use `--no-push` in a record with no remote — branches tracking no
+   remote still hit the ~2,000-commit limit). `--supersedes <id>` withdraws a `STOP` or supersedes
+   a hail (`GOVERNANCE` auto-fills `supersedes`). On push failure `hail send` holds locally
+   (`held: <id>`, exit `3` net/timeout, exit `2` remote/login -> tell Owner) — never re-send; run
+   `hail sync --repo <dir>` (`hail held --repo <dir>`, `hail held set-aside <id> --repo <dir>`,
+   `hail sync --again`). `hail hook install --repo <dir>` pins the binary path (`hail`'s own git
+   calls run hooks off and run its range check in-process; plain `git push` still runs hooks).
+   Kept objects sit in `hail-kept/objects-v1` (never committed/pushed; `HAIL_KEPT=off` disables).
+   Unix `SSH_ASKPASS`/`SSH_ASKPASS_REQUIRE` reach `ssh`/`ssh-keygen`; `hail catch-up` without
+   `--seat` defaults to the person on a personal record.
 ```
 
 *(Formal review `VERDICT`s, merge claims, and executable contract gates come later on an `org` record with `root-keys`. Read the full 9-item capability menu in [REFERENCE.md](REFERENCE.md) before Step 4.)*
@@ -68,14 +73,14 @@ Read this whole file before starting; read [REFERENCE.md](REFERENCE.md) on deman
 
 Check only versions — change nothing and read no credentials:
 - `git --version` and `git config user.name` / `git config user.email` (`hail init` and `hail send` require configured git identity; set per-clone `git config` inside the record clone rather than touching the user's project repo).
-- `hail --version` (pinned compatible range: **`>= 0.2.2, < 0.3.0`**; also check `which -a hail` on macOS/Linux or `where.exe hail` on Windows to spot any older binary shadowing the installed path; if missing or `0.1.x` on a fresh setup, wait until Step 5 so nothing is installed on a `no fit` stop — if this host still runs an active `hail/1` channel, install `0.2.2` as `hail2` beside `0.1.x` until that channel migrates).
+- `hail --version` (pinned compatible range: **`>= 0.2.3, < 0.3.0`**; `0.2.2` stops near 2,000 commits; also check `which -a hail` on macOS/Linux or `where.exe hail` on Windows to spot older binaries; if missing or `0.1.x` on a fresh setup, wait until Step 5 so nothing installs on `no fit` — beside an active `hail/1` channel, install `0.2.3` as `hail2` until migration).
 - Note OS (macOS / Linux / Windows) and your current harness. *(On Windows inside a sandboxed CLI, probe `git ls-remote origin` once against the record repo: if Git for Windows' MSYS `sh.exe` fails with AppContainer `0xC0000022`, run the reviewed `hail`/`git` transport command through your harness's approved per-command host-execution path — never build an ad-hoc relay or grant blanket shell exceptions.)*
-- **Already installed? Upgrade path (`0.2.0 / 0.2.1 -> 0.2.2`, fast-path):** If the person already has a live `hail/2` record and only wants to update `hail` (or `hail --version` is outside `>= 0.2.2, < 0.3.0`):
+- **Already installed? Upgrade path (`0.2.0–0.2.2 -> 0.2.3`, fast-path):** If the person has a live `hail/2` record and only wants to update `hail` (or `hail --version` is outside `>= 0.2.3, < 0.3.0`):
   1. Tell the person what will change and wait for their yes (unless already authorized).
-  2. **Stop any running `hail next --wait` watchers first** before installing `0.2.2` so legacy per-session `0.2.1` cursors merge cleanly once.
-  3. Check `which -a hail` (or `where.exe hail`) so no older binary stands first on `PATH`; download and SHA-256-verify `hail-v0.2.2` using Step 5's exact `SHA256SUMS` pin and replace the user-local binary, then confirm `hail --version` prints `hail 0.2.2`.
-  4. Run `hail hook install --repo <dir>` on each existing record clone so `.git/hooks/pre-push` pins the `0.2.2` binary path (`installed` or `already current`).
-  5. Send one short `INFORMATION` hail to active seats (or print the `v2.0.3` Bot Onboarding Card diff from [REFERENCE.md](REFERENCE.md)) noting `0.2.2` (`hail next --all --json` keys `record-id`/`active-stops`/`clean`, `--max-backoff`, `--supersedes`, one cursor/lock per seat+clone, and `--again` guards). Stop here — skip Steps 2–8.
+  2. **Stop running `hail next --wait` watchers first**; every binary reading a long record needs `0.2.3` (sender, clone hook, watcher, and any app's `hail`).
+  3. Check `which -a hail` (`where.exe hail`), download and SHA-256-verify `hail-v0.2.3` (Step 5 `SHA256SUMS` pin), replace the user-local binary, and confirm `hail --version` prints `hail 0.2.3`.
+  4. Run `hail hook install --repo <dir>` on every clone so `.git/hooks/pre-push` pins `0.2.3` (`installed` or `already current`).
+  5. Send one short `INFORMATION` hail (or print the `v2.0.4` Bot Onboarding Card diff from [REFERENCE.md](REFERENCE.md)) noting `0.2.3` (long-record reads, `--preview` `again`/`held` lines, held-queue refusal before signing, `HAIL_KEPT=off`, `SSH_ASKPASS`, `hail catch-up`). Stop here — skip Steps 2–8.
 
 ### Step 2. Clear plan + Silo Discovery (4 short questions)
 
@@ -114,22 +119,22 @@ Read the 9-item capability menu in [REFERENCE.md](REFERENCE.md) (do not recite a
 - **`personal` vs `org`:** Use **`personal`** (`person.<owner>` + `<owner>.<role>`, e.g. `ada.builder`, `ada.checker` — prefer role names over model or harness names so you can swap tools later without renaming seats; `<team>.<role>` / `org.<role>` in `org`) for lightest Day-1 start. *(In `personal` with 2+ bots, bots hold no `hail.message` or `hail.answer` toward each other by default under `define.holds-message` / `define.holds-answer`, so starter `GOVERNANCE` explicitly grants each bot `{ act = "hail.message", to = ["<peer>"] }` and `{ act = "hail.answer", to = ["<peer>"] }`.)* Use **`org`** only when team structure or `root-keys` + `create-executable-contract` is requested. *(Under `signing = "enforced"` in `hail 0.2.1`+, each filing bot either holds its own key or is vouched by a team filer via `hail send --by <filer> --key <filer-key>` on non-direct-only hails.)*
 - **Match wake-up mode per seat:** Background shell -> `hail next --wait` (above; one cursor and one lock per seat and clone — give each running session its own clone; use `--max-backoff 5` on a local bare repo); VPS/cron or interactive desktop/IDE -> single command `hail next --seat <addr> --session <label> --repo <dir>` (auto-fetches, fast-forwards a clean clone after every fetch, shows each wake once and open `owed` until answered). Hosted/no-shell bots wait for a bridge; connect shell-capable seats first. Harnesses on one machine can share a private remote or a local bare repo (`git init --bare --initial-branch=main <working-dir>/hail-records/<name>.git`; move to a remote later with `git -C <dir> remote set-url origin <remote-url>` and `git -C <dir> push origin main` from one clone, plus `remote set-url` in each other clone).
 
-### Step 5. Install & verify `hail` (skip on `no fit` or if `0.2.2`+ is already installed)
+### Step 5. Install & verify `hail` (skip on `no fit` or if `0.2.3`+ is already installed)
 
-Ask for explicit yes first (unless upfront authorization was already granted), stop any running `hail next --wait` watchers before upgrading, then download from `https://github.com/shoalmark/hail-releases/releases/download/hail-v0.2.2/` into `<probe>/`:
-- **Exact `hail-v0.2.2` assets:**
-  - `SHA256SUMS` (must match exact digest `afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb`)
-  - macOS universal: `hail-v0.2.2-macos-universal.tar.gz` *(signed and notarized)*
-  - Linux x86_64: `hail-v0.2.2-linux-amd64.tar.gz` *(unsigned)*
-  - Linux arm64: `hail-v0.2.2-linux-arm64.tar.gz` *(unsigned)*
-  - Windows x86_64: `hail-v0.2.2-windows-x86_64-unsigned.zip` *(unsigned; SmartScreen may prompt; hardware `sk-` signing needs Win32-OpenSSH 8.9+)*
-- Verify `SHA256SUMS` itself equals `afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb`, then verify the archive (`shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS, `sha256sum -c --ignore-missing SHA256SUMS` on Linux, or `Get-FileHash -Algorithm SHA256` on Windows). On any mismatch, stop immediately and delete `<probe>`.
-- Unpack for the current user (no admin rights) into the standard user bin folder (`.local/bin/hail` inside the user's home directory on macOS/Linux, or `%LOCALAPPDATA%\hail\bin\hail.exe` on Windows — install as `hail2` if preserving `0.1.x` for an active `hail/1` channel; explicit binary paths work without changing global `PATH` because `hail hook install --repo <dir>` pins the path), check `which -a hail` (or `where.exe hail`) for any older shadowing binary, and confirm `hail --version` prints `hail 0.2.2` (or later). If no `0.2.2`+ binary can be installed, stop before Step 6 and report `no trial yet — hail 0.2.2 not available on this host` honestly.
+Ask for explicit yes first (unless upfront authorization was already granted), stop any running `hail next --wait` watchers before upgrading, then download from `https://github.com/shoalmark/hail-releases/releases/download/hail-v0.2.3/` into `<probe>/`:
+- **Exact `hail-v0.2.3` assets:**
+  - `SHA256SUMS` (must match exact digest `3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694`)
+  - macOS universal: `hail-v0.2.3-macos-universal.tar.gz` *(signed and notarized)*
+  - Linux x86_64: `hail-v0.2.3-linux-amd64.tar.gz` *(unsigned)*
+  - Linux arm64: `hail-v0.2.3-linux-arm64.tar.gz` *(unsigned)*
+  - Windows x86_64: `hail-v0.2.3-windows-x86_64-unsigned.zip` *(unsigned; SmartScreen may prompt; hardware `sk-` signing needs Win32-OpenSSH 8.9+)*
+- Verify `SHA256SUMS` itself equals `3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694`, then verify the archive (`shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS, `sha256sum -c --ignore-missing SHA256SUMS` on Linux, or `Get-FileHash -Algorithm SHA256` on Windows). On any mismatch, stop immediately and delete `<probe>`.
+- Unpack for the current user (no admin rights) into the standard user bin folder (`.local/bin/hail` inside the user's home directory on macOS/Linux, or `%LOCALAPPDATA%\hail\bin\hail.exe` on Windows — install as `hail2` if preserving `0.1.x` for an active `hail/1` channel; explicit binary paths work without changing global `PATH` because `hail hook install --repo <dir>` pins the path), check `which -a hail` (or `where.exe hail`) for any older shadowing binary, and confirm `hail --version` prints `hail 0.2.3` (or later). If no `0.2.3`+ binary can be installed, stop before Step 6 and report `no trial yet — hail 0.2.3 not available on this host` honestly.
 
-### Step 6. Local live verification in `<probe>/trial/` (skip on `no fit` or missing `hail 0.2.2`)
+### Step 6. Local live verification in `<probe>/trial/` (skip on `no fit` or missing `hail 0.2.3`)
 
 Prove the starter configuration live in `<probe>/trial/`:
-1. Initialize the trial record with **no signing keys** (`hail init --trial` requires configured git `user.name` and `user.email` — it reads git config directly and rejects missing config even if `GIT_AUTHOR_*`/`GIT_COMMITTER_*` are set — and creates `<probe>/trial/forge.git` plus `<probe>/trial/record`; omit `--repository` if there is no git remote). Set per-clone `git config user.name` and `user.email` inside `<probe>/trial/record`, then file **one starter `GOVERNANCE` hail** superseding genesis (`--supersedes <head-id>` — or omit `--supersedes` on `hail 0.2.2` to auto-fill the current governing head) adding the bots (never duplicate owner `identities` on bots):
+1. Initialize the trial record with **no signing keys** (`hail init --trial` requires configured git `user.name` and `user.email` — it reads git config directly and rejects missing config even if `GIT_AUTHOR_*`/`GIT_COMMITTER_*` are set — and creates `<probe>/trial/forge.git` plus `<probe>/trial/record`; omit `--repository` if there is no git remote). Set per-clone `git config user.name` and `user.email` inside `<probe>/trial/record`, then file **one starter `GOVERNANCE` hail** superseding genesis (`--supersedes <head-id>` — or omit `--supersedes` on `hail 0.2.3` to auto-fill the current governing head) adding the bots (never duplicate owner `identities` on bots):
    ```sh
    hail init <probe>/trial --trial --kind <personal|org|channel> --signing optional \
      --name <record-name> --person <owner> --identity <owner-email-or-github:login> \
@@ -139,7 +144,7 @@ Prove the starter configuration live in `<probe>/trial/`:
      --no-push --body-file <probe>/trial-gov.toml
    ```
    *(In `<probe>/trial-gov.toml`, keep generated `[record]`, `[repositories]` (if present), and `[people]` verbatim, and add `[bots."<addr>"]` with `answered-by = "person.<owner>"` plus `grants = [{ act = "hail.message", to = ["<peer>"] }, { act = "hail.answer", to = ["<peer>"] }]` for a 2+ bot `personal` setup — for a **1-bot `personal` setup**, add the single `[bots."<owner>.<bot>"]` with `answered-by = "person.<owner>"` and no peer grants needed — or `[teams.<team>]` with `lead = "<lead-bot>"` + `answered-by = "<team>"` in `org` mode — or for `channel` mode add each second person under `[people."<other>"]` with `standing = "member"` and `identities = ["<other-git-email>"]` plus their `[bots."<other-bot>"]` with `answered-by = "person.<other>"`, where bots message/answer directly without extra `grants`. Cite `--source` items as `[src#1]`.)*
-2. Write two small body files outside `<probe>/trial/record` (`<probe>/req.txt` and `<probe>/q.txt` — prefer `--body-file` on Windows PowerShell; `hail 0.2.2` drops a leading UTF-8 BOM and reads CRLF as LF while refusing UTF-16 — each ending with lowercase `ask: ...`) and file **one sample `REQUEST`** and **one sample `QUESTION`** (for a **1-bot `personal` setup**, send the `REQUEST` from `person.<owner>` without `--session` to `<owner>.<bot>`, and the `QUESTION` from `<owner>.<bot>` with `--session eval1` to `owner`; for **2+ bots**, send `REQUEST` from `<seat1>` to `<seat2>`; on `channel` records use `--to person.<owner>` instead of `--to owner`):
+2. Write two small body files outside `<probe>/trial/record` (`<probe>/req.txt` and `<probe>/q.txt` — prefer `--body-file` on Windows PowerShell; `hail 0.2.3` drops a leading UTF-8 BOM and reads CRLF as LF while refusing UTF-16 — each ending with lowercase `ask: ...`) and file **one sample `REQUEST`** and **one sample `QUESTION`** (for a **1-bot `personal` setup**, send the `REQUEST` from `person.<owner>` without `--session` to `<owner>.<bot>`, and the `QUESTION` from `<owner>.<bot>` with `--session eval1` to `owner`; for **2+ bots**, send `REQUEST` from `<seat1>` to `<seat2>`; on `channel` records use `--to person.<owner>` instead of `--to owner`):
    ```sh
    hail send --repo <probe>/trial/record --from <seat1> --session eval1 --to <seat2> \
      --marker REQUEST --no-push --body-file <probe>/req.txt
@@ -168,7 +173,7 @@ The 4 setup checks:
   3. Single binding Owner voice: yes / no / n/a — …
   4. Mechanical guardrails for unattended runs: yes / no / n/a — …
 Proposed starter shape & seats (roles decoupled from engines; runtime class & wake-up mode per seat): … (or "none — no fit")
-Starter hail.toml (verbatim from <probe>/trial/record/, or "no trial yet — hail 0.2.2 not available", or "none (skipped — no fit)"):
+Starter hail.toml (verbatim from <probe>/trial/record/, or "no trial yet — hail 0.2.3 not available", or "none (skipped — no fit)"):
   …
 What `hail next` and `hail replay --json` showed in local verification: …
 Available later when you want it (1 line each; omit on no fit): …
