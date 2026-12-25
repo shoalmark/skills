@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 HAIL = HERE / "plugins" / "hail" / "skills"
 CONTRACT_SKILL = HERE / "plugins" / "shoalmark" / "skills" / "create-executable-contract" / "SKILL.md"
 
-# Exact CLI table pinned directly from `hail 0.2.2 <cmd> --help`.
+# Exact CLI table pinned directly from `hail 0.2.3 <cmd> --help`.
 VALID_HAIL_FLAGS = {
     "--version": frozenset(),
     "-V": frozenset(),
@@ -444,15 +444,15 @@ def run_checks(results=None):
           "perms=" + str(perms))
     check("channel-check.yml never pipes a download into a shell",
           not pipe_to_shell, "; ".join(pipe_to_shell))
-    check("channel-check.yml pins hail 0.2.2 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
+    check("channel-check.yml pins hail 0.2.3 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
           _has_active_shell_line(wf, 'echo "${HAIL_SHA256}  /tmp/${ARCHIVE}" | sha256sum -c -')
-          and ver_env == "0.2.2"
-          and sha_env == "92bf1309eac90e157189cdd944836ee40d05da11baadd90b2ba1db84d39af98b"
+          and ver_env == "0.2.3"
+          and sha_env == "1b401bdd85d2539bd4625fadbf0af10d1733fd4438bc488f1cd35da8b9c931a6"
           and _has_active_shell_line(wf, "exit 2"),
           "ver=" + str(ver_env) + " sha=" + str(sha_env))
-    check("install-hail EN and DE pin live hail-v0.2.2 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, PENDING_R5, or AWAITING strings",
-          "afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb" in en
-          and "afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb" in de
+    check("install-hail EN and DE pin live hail-v0.2.3 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, PENDING_R5, or AWAITING strings",
+          "3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694" in en
+          and "3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694" in de
           and all(
               "0.2.0-rc" not in p.read_text(encoding="utf-8")
               and "UNPINNED" not in p.read_text(encoding="utf-8")
@@ -479,7 +479,7 @@ def run_checks(results=None):
     de_card_txt = de_card.group(1) if de_card else ""
     en_card_words = len(en_card_txt.split())
     de_card_words = len(de_card_txt.split())
-    check("Bot Onboarding Cards (EN+DE) use hail 0.2.2 built-ins (hook install, show, sync/held/set-aside, --again, --max-backoff, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode card)",
+    check("Bot Onboarding Cards (EN+DE) use hail 0.2.3 built-ins (hook install, show, sync/held/set-aside, --again, --max-backoff, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode card)",
           bool(en_card_txt) and bool(de_card_txt)
           and en_card_words <= 360 and de_card_words <= 360
           and all(
@@ -501,7 +501,7 @@ def run_checks(results=None):
               for card in (en_card_txt, de_card_txt)
           )
           and all(
-              ">= 0.2.2, < 0.3.0" in doc
+              ">= 0.2.3, < 0.3.0" in doc
               and "which -a hail" in doc
               and "where.exe hail" in doc
               and "hail hook install --repo <dir>" in doc
@@ -550,6 +550,20 @@ def run_checks(results=None):
           and "over model or harness names" in cc
           and "over model or harness names" in en
           and "Modell- oder Harness-Namen" in de)
+
+    check("v2.0.4 hail 0.2.3 teachings: preview guards, held-queue refusal, no-remote limit, every-binary upgrade, HAIL_KEPT=off, SSH_ASKPASS, and catch-up without --seat",
+          all(
+              "again (--again): pass" in doc
+              and "held (hail held, hail sync): pass" in doc
+              and "held: <n> earlier hails wait; see hail held, then hail sync" in doc
+              and "HAIL_KEPT=off" in doc
+              and "SSH_ASKPASS" in doc
+              and "hail catch-up" in doc
+              and ("2,000" in doc or "2.000" in doc)
+              for doc in (en, de)
+          )
+          and "SSH_ASKPASS" in hc
+          and "HAIL_KEPT=off" in th)
 
     return results
 

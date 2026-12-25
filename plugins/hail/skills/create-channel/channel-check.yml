@@ -28,9 +28,9 @@ permissions:
   contents: read
 
 env:
-  # Pinned to hail-v0.2.2 (SHA256SUMS afbe7566dbc0605f768715b30f2859417c6d93cc84f743616c8844133c267acb).
-  HAIL_VERSION: "0.2.2"
-  HAIL_SHA256: "92bf1309eac90e157189cdd944836ee40d05da11baadd90b2ba1db84d39af98b"
+  # Pinned to hail-v0.2.3 (SHA256SUMS 3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694).
+  HAIL_VERSION: "0.2.3"
+  HAIL_SHA256: "1b401bdd85d2539bd4625fadbf0af10d1733fd4438bc488f1cd35da8b9c931a6"
 
 jobs:
   check:
@@ -45,7 +45,7 @@ jobs:
       - name: Install SHA-256-verified hail CLI
         run: |
           if [ -z "$HAIL_VERSION" ] || ! printf '%s' "$HAIL_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
-            echo "ERROR: Pin HAIL_VERSION and a 64-hex HAIL_SHA256 to a released hail >= 0.2.2 archive before enabling this workflow." >&2
+            echo "ERROR: Pin HAIL_VERSION and a 64-hex HAIL_SHA256 to a released hail >= 0.2.3 archive before enabling this workflow." >&2
             exit 2
           fi
           ARCHIVE="hail-v${HAIL_VERSION}-linux-amd64.tar.gz"
