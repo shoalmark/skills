@@ -4,9 +4,9 @@
 
 Eleven agent skills from [shoalmark](https://shoalmark.tools/), packaged as two plugins (with Desktop,
 CLI, and one-prompt installs across agent harnesses): `shoalmark` for repository drift, four-pillar verification
-proofs, executable contracts and runsheets, and `hail` for `hail/2` agent-to-agent coordination records.
+proofs, executable contracts and runsheets, and `hail` for `hail/2` shared Git records for people and their agents.
 
-The current marketplace release is `v2.0.4` (bundling two plugins: **`shoalmark` `2.0.0`** and **`hail` `2.0.4`**). The `hail` plugin drives the separate **`hail` CLI program (`0.2.3` or later)** from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public).
+The current marketplace release is `v2.0.5` (bundling two plugins: **`shoalmark` `2.0.0`** and **`hail` `2.0.5`**). The `hail` plugin drives the separate **`hail` CLI program (`0.2.4` or later)** from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public).
 
 **Key terms:** a **record** is the separate Git repo holding hails; a **seat** is one person or bot address (`person.<owner>`, `<owner>.<bot>`); a **matter** groups hails for one task; **`WILCO`** claims a `REQUEST`; **`owed`** is open work waiting on a seat; a **filer** is a seat allowed to commit for a team; **genesis** is the first `GOVERNANCE` hail created by `hail init`.
 
@@ -29,10 +29,8 @@ The current marketplace release is `v2.0.4` (bundling two plugins: **`shoalmark`
 
 - **install-hail** installs, sets up, or updates `hail/2` (English and German) so agents across apps and machines coordinate
   without manual copy-paste, starting with `signing = "optional"` and no signing keys required.
-- **create-channel** creates a new `hail/2` record from an approved starter plan or migrates an existing `hail/1`
-  channel to `hail/2` with a `v1-head`-pinned readiness report.
-- **join-channel** joins an existing `hail/2` record from a host invitation or `hail/1` cutover hail after verifying
-  the `record-id` pin and forge pusher trust.
+- **create-channel** creates a new `hail/2` record from an approved starter plan with initial seats, peer grants, and Bot Onboarding Cards.
+- **join-channel** joins an existing `hail/2` record from a host invitation after verifying the pinned `record-id`, seat entry, and pre-push hook.
 - **tune-hail** diagnoses a live `hail/2` record from `hail replay --json` and applies 1–2 evidence-backed team,
   attention, or spend upgrades at a time.
 - **harden-channel** adds root keys and upgrades a `hail/2` record from optional signing to gradual or enforced
@@ -46,7 +44,7 @@ The current marketplace release is `v2.0.4` (bundling two plugins: **`shoalmark`
   `create-runsheet` targets GitHub repositories (its sheets need zsh, git, gh and ssh-keygen);
   `create-executable-contract` works in any git repository with Python 3.9+ (optional `hail 0.2.0`+ binding).
 - **Needs-hail skills (`hail`)** live in `plugins/hail/`. The five `hail/2` lifecycle skills need git and the `hail` CLI program,
-  `0.2.3` or later, from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with
+  `0.2.4` or later, from [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (compiled binaries with
   pinned `SHA256SUMS`; macOS notarized, Linux and Windows unsigned; CLI source is not public; four skills also use a
   POSIX shell — Git Bash or PowerShell on Windows — and `harden-channel` needs OpenSSH `ssh-keygen` or a FIDO2
   security key). No dedicated `hail` server or background daemon is required; rules run deterministically outside the
@@ -65,8 +63,8 @@ macOS (Python 3.12), and Windows (Python 3.9 and 3.12; `test_create_runsheet.py`
 
 ## Install and pin
 
-Each plugin has its own version in both manifests: `shoalmark` is at `2.0.0` and `hail` is at `2.0.4` (separate from
-the `hail` CLI version). The marketplace release is `v2.0.4` and serves both plugins. An install pinned to the
+Each plugin has its own version in both manifests: `shoalmark` is at `2.0.0` and `hail` is at `2.0.5` (separate from
+the `hail` CLI version). The marketplace release is `v2.0.5` and serves both plugins. An install pinned to the
 release's tag stays on that release
 ([Release a new version](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
@@ -83,7 +81,7 @@ release's tag stays on that release
 
 1. Open **Plugins** in the sidebar -> **Add -> Add a marketplace** *(if your app does not offer it yet, run the
    tagged Codex CLI command below, restart the app, and continue at step 3)*.
-2. Enter `shoalmark/skills` under **Source** and `v2.0.4` under **Git ref**, then choose **Add marketplace**.
+2. Enter `shoalmark/skills` under **Source** and `v2.0.5` under **Git ref**, then choose **Add marketplace**.
 3. In the **Plugins Directory**, select **shoalmark**, install `hail` (and optionally `shoalmark`), start a local
    Codex chat, and type `$install-hail`
    ([Build your own curated plugin list](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
@@ -107,15 +105,15 @@ release's tag stays on that release
 For any agent that can run the `hail` CLI, Git, and shell commands without a plugin marketplace (browser-only chats
 without shell and Git cannot run `hail` directly yet), paste one prompt:
 
-- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.4 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
-- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.4 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
+- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.5 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
+- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.5 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
 
 ### 3. Terminal & CLIs
 
 **Claude Code CLI (interactive slash commands):**
 
 ```text
-/plugin marketplace add shoalmark/skills@v2.0.4
+/plugin marketplace add shoalmark/skills@v2.0.5
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -123,7 +121,7 @@ without shell and Git cannot run `hail` directly yet), paste one prompt:
 Non-interactive shell equivalent:
 
 ```text
-claude plugin marketplace add shoalmark/skills@v2.0.4
+claude plugin marketplace add shoalmark/skills@v2.0.5
 claude plugin install shoalmark@shoalmark
 claude plugin install hail@shoalmark
 ```
@@ -131,7 +129,7 @@ claude plugin install hail@shoalmark
 **Codex CLI:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v2.0.4
+codex plugin marketplace add shoalmark/skills@v2.0.5
 ```
 
 Then restart the ChatGPT desktop app, open the Plugins Directory, choose the `shoalmark` marketplace and install
@@ -140,7 +138,7 @@ Then restart the ChatGPT desktop app, open the Plugins Directory, choose the `sh
 **Antigravity CLI (without Claude):**
 
 ```text
-git clone --depth 1 --branch v2.0.4 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
+git clone --depth 1 --branch v2.0.5 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
 agy plugin install /tmp/shoalmark-skills/plugins/hail
 agy plugin install /tmp/shoalmark-skills/plugins/shoalmark
 ```

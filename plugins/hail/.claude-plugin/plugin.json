@@ -1,7 +1,7 @@
 {
   "name": "hail",
-  "version": "2.0.4",
-  "description": "Lifecycle skills to install hail/2, create or migrate records, join channels, tune agent teams, and harden cryptographic signing.",
+  "version": "2.0.5",
+  "description": "Lifecycle skills to install hail/2, create records, join channels, tune agent teams, and harden cryptographic signing.",
   "author": {
     "name": "the shoalmark authors"
   },

@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.0.5 — 2026-12-29
+
+### shoalmark 2.0.0
+
+- Unchanged from `v2.0.0`.
+
+### hail 2.0.5
+
+- Raised the `hail` plugin (`v2.0.5`) floor to `hail 0.2.4` (`>= 0.2.4, < 0.3.0`; `SHA256SUMS`
+  `45dedc74ac48f50d02a82b27ffab438199c2d3f08e33bf6520c85e14e7064594`; `hail-v0.2.4-linux-amd64.tar.gz` `94d01daf2159fbfac5bb7c6a590318c52b60594290cc73a374ea21b482247feb`), removed retired
+  legacy migration prose from `create-channel`, `join-channel`, `install-hail`, and the READMEs, tightened the
+  untracked-branch walk-limit wording, and taught `hail 0.2.4`'s new flags and guards across `install-hail`
+  (EN + DE), `create-channel`, `join-channel`, `tune-hail`, and `harden-channel` (keeping the five-skill footprint
+  at 117 description words and slim Bot Onboarding Cards):
+  - **Sender-`STOP` CLI guard & `--past-stop`:** `hail send` (before signing and on push retries) and `hail sync`
+    (before any rebuild or push) refuse any held or new hail from a stopped bot whose `re` does not answer an active
+    `STOP` (exit `1`; a CLI guard, not a protocol rule; persons are never held). `--again` does not pass a `STOP`;
+    pass repeatable `--past-stop <stop-id>` instead. `hail send --preview` gains the eighth check
+    `stop (--past-stop): pass` (or `refused`).
+  - **Pinned sync (`--expect-head`, `--expect-remote`):** `hail sync --expect-head <commit> --expect-remote <commit>`
+    (full commit IDs, either alone) refuses on mismatch, never rebuilds, and never retries (uses `--force-with-lease`
+    after the in-process hook guard; exit `1`, leaving held items held and `HEAD` unchanged).
+  - **Structured `--json` on `send`, `sync`, `send --preview`, and `held`:** stdout emits one compact JSON object
+    on success or failure (`phase`: `check`/`sign`/`commit`/`fetch`/`push`/`pin`/`stop`; `held --json` emits
+    `{"items":[...]}`; `--preview --json` emits all eight checks in `checks`) while keeping stderr byte-for-byte
+    identical to plain runs.
+  - **`hail show` at a revision:** `hail show <id> --at <rev> [--json]` (reads that commit's own history; `--seat`
+    cannot combine with `--at`; run `hail replay --at <full-id>` to tie a commit to its record), plus
+    `hail show --source <path> --at <rev>` and `hail show --policy --at <rev>` with `--json` metadata and optional
+    `--digest <sha256>` verification.
+  - **Nine-marker person drafts (`--draft-out` + `hail seal`):** `harden-channel` updated from 3 markers to all 9
+    person markers (`DECISION`, `INFORMATION`, `ANSWER`, `WILCO`, `DONE`, `DECLINED`, `QUESTION`, `REQUEST`, `STOP`);
+    `send`'s guards (and receipt `owed_by`) run at draft time before signing, and `hail seal` takes no `--again` or
+    `--past-stop`.
+  - **Untracked-branch walk-limit precision:** clarified that on a branch tracking no remote branch, `hail send`,
+    `hail sync`, `hail held`, and `hail check` without `--base` (when `origin/HEAD` is also absent) read whole trees
+    from the first commit and hit the ~2,000-commit limit on long records, while `hail replay`, `next`, and `show`
+    are not refused for length and a `git clone` tracks its remote.
+
 ## 2.0.4 — 2026-12-25
 
 ### shoalmark 2.0.0

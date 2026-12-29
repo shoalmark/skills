@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 HAIL = HERE / "plugins" / "hail" / "skills"
 CONTRACT_SKILL = HERE / "plugins" / "shoalmark" / "skills" / "create-executable-contract" / "SKILL.md"
 
-# Exact CLI table pinned directly from `hail 0.2.3 <cmd> --help`.
+# Exact CLI table pinned directly from `hail 0.2.4 <cmd> --help`.
 VALID_HAIL_FLAGS = {
     "--version": frozenset(),
     "-V": frozenset(),
@@ -20,7 +20,7 @@ VALID_HAIL_FLAGS = {
         "--branch", "--trial", "--workflow-out", "--help",
     }),
     "read": frozenset({"--json", "--help"}),
-    "show": frozenset({"--repo", "--seat", "--json", "--help"}),
+    "show": frozenset({"--repo", "--seat", "--json", "--at", "--source", "--policy", "--digest", "--help"}),
     "replay": frozenset({"--json", "--repo", "--at", "--holds", "--marker", "--re", "--help"}),
     "check": frozenset({"--repo", "--base", "--head", "--by", "--actor", "--json", "--print-hook", "--help"}),
     "check-push": frozenset({"--actor", "--base", "--head", "--repo", "--json", "--help"}),
@@ -28,8 +28,8 @@ VALID_HAIL_FLAGS = {
         "--seat", "--session", "--repo", "--remote", "--json", "--wait", "--limit",
         "--max-backoff", "--offline", "--all", "--again", "--include-body", "--help",
     }),
-    "sync": frozenset({"--repo", "--remote", "--again", "--help"}),
-    "held": frozenset({"--repo", "--help"}),
+    "sync": frozenset({"--repo", "--remote", "--again", "--json", "--expect-head", "--expect-remote", "--past-stop", "--help"}),
+    "held": frozenset({"--repo", "--json", "--help"}),
     "hook": frozenset({"--repo", "--help"}),
     "catch-up": frozenset({"--seat", "--session", "--repo", "--json", "--filter", "--help"}),
     "session": frozenset({
@@ -41,7 +41,7 @@ VALID_HAIL_FLAGS = {
         "--from", "--to", "--marker", "--stdin", "--body-file",
         "--re", "--supersedes", "--copy", "--after", "--source", "--header",
         "--session", "--model", "--draft-out", "--key", "--by",
-        "--repo", "--remote", "--preview", "--no-push", "--again", "--help",
+        "--repo", "--remote", "--preview", "--no-push", "--again", "--json", "--past-stop", "--help",
     }),
     "key": frozenset({
         "--name", "--purpose", "--algorithm", "--no-passphrase",
@@ -347,11 +347,10 @@ def run_checks(results=None):
     # 4. Exact mandatory handoff sidecars, freshness record-commit pins, and clean-tree gates (no optional weakening)
     check("install-hail EN and DE require report.md.sha256 sidecar",
           "report.md.sha256" in en and "report.md.sha256" in de)
-    check("create-channel requires mandatory report.md.sha256 and migration-plan.md.sha256 checks",
-          "verify `<probe>/report.md` against `<probe>/report.md.sha256` first" in cc
-          and "fails its `<out>/migration-plan.md.sha256` check" in cc)
-    check("create-channel enforces clean working tree before GOVERNANCE/cutover",
-          "Never file a `GOVERNANCE` or cutover hail onto a dirty record working tree (`git status --porcelain` must be clean first)." in cc)
+    check("create-channel requires mandatory report.md.sha256 check",
+          "verify `<probe>/report.md` against `<probe>/report.md.sha256` first" in cc)
+    check("create-channel enforces clean working tree before GOVERNANCE",
+          "Never file a `GOVERNANCE` hail onto a dirty record working tree (`git status --porcelain` must be clean first)." in cc)
     check("tune-hail pins record-commit (not replay-head), writes tune-report.md.sha256, and requires clean tree",
           "record-commit:" in th and "replay-head" not in th
           and "tune-report.md.sha256" in th
@@ -395,21 +394,18 @@ def run_checks(results=None):
           and "supersedes=<head-id> <record-id>" not in de
           and "supersedes=<genesis-id> <record-id>" not in de
           and de.count("hail.answer") == de.count("hail.message") and de.count("hail.answer") >= 3)
-    check("create-channel Part A avoids clone-before-init, requires --identity, uses --base ... --head HEAD, files bots via superseding GOVERNANCE, and Part B keeps hail 0.3.1",
+    check("create-channel avoids clone-before-init, requires --identity, uses --base ... --head HEAD, and files bots via superseding GOVERNANCE",
           "hail init <dir>" in cc and "no bots yet" in cc
-          and cc.count("--supersedes <genesis-id>") >= 2
+          and cc.count("--supersedes <genesis-id>") >= 1
           and "supersedes=<genesis-id> <record-id>" not in cc
           and "git -C <dir> remote add origin" in cc
           and "--identity <owner-git-email>" in cc
-          and cc.count("hail check --repo <dir> --base HEAD~1 --head HEAD") >= 2
+          and cc.count("hail check --repo <dir> --base HEAD~1 --head HEAD") >= 1
           and "--base origin/main --head HEAD" in cc
           and all(tok in cc for tok in ("define.holds-message", "define.holds-answer", "hail.message", "hail.answer", "define.record-marker"))
-          and "--to <first-bot-addr> --marker INFORMATION" in cc
-          and "keep `hail 0.3.1`" in cc.lower()
-          and "stands in a `hail.account` line belonging to **that bot's own owner**" in cc)
-    check("join-channel enforces strict own-owner hail.account check, record-id check before config, per-clone git config, define.record-marker/holds-owner, and define.pin",
-          "stands in a `hail.account` line belonging to **this bot's own owner** (never any other member's `hail.account` line)" in jc
-          and "STOP before installing" in jc
+          and "--to <first-bot-addr> --marker INFORMATION" in cc)
+    check("join-channel enforces fail-closed security check, record-id check before config, per-clone git config, define.record-marker/holds-owner, and define.pin",
+          "STOP before installing" in jc
           and "git config user.name" in jc
           and "without an automatic CLI pin file" in jc
           and "define.pin" in jc and "define.record-marker" in jc and "define.holds-owner" in jc)
@@ -444,15 +440,15 @@ def run_checks(results=None):
           "perms=" + str(perms))
     check("channel-check.yml never pipes a download into a shell",
           not pipe_to_shell, "; ".join(pipe_to_shell))
-    check("channel-check.yml pins hail 0.2.3 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
+    check("channel-check.yml pins hail 0.2.4 and its linux-amd64 SHA-256 and verifies downloaded archive via active command",
           _has_active_shell_line(wf, 'echo "${HAIL_SHA256}  /tmp/${ARCHIVE}" | sha256sum -c -')
-          and ver_env == "0.2.3"
-          and sha_env == "1b401bdd85d2539bd4625fadbf0af10d1733fd4438bc488f1cd35da8b9c931a6"
+          and ver_env == "0.2.4"
+          and sha_env == "94d01daf2159fbfac5bb7c6a590318c52b60594290cc73a374ea21b482247feb"
           and _has_active_shell_line(wf, "exit 2"),
           "ver=" + str(ver_env) + " sha=" + str(sha_env))
-    check("install-hail EN and DE pin live hail-v0.2.3 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, PENDING_R5, or AWAITING strings",
-          "3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694" in en
-          and "3183732951f82c86d6221a73ab967d6480c5786b9b52cf98c6cd52cf68239694" in de
+    check("install-hail EN and DE pin hail-v0.2.4 SHA256SUMS and plugins/hail/ carries zero rc, UNPINNED, PENDING_R5, or AWAITING strings",
+          "45dedc74ac48f50d02a82b27ffab438199c2d3f08e33bf6520c85e14e7064594" in en
+          and "45dedc74ac48f50d02a82b27ffab438199c2d3f08e33bf6520c85e14e7064594" in de
           and all(
               "0.2.0-rc" not in p.read_text(encoding="utf-8")
               and "UNPINNED" not in p.read_text(encoding="utf-8")
@@ -479,7 +475,7 @@ def run_checks(results=None):
     de_card_txt = de_card.group(1) if de_card else ""
     en_card_words = len(en_card_txt.split())
     de_card_words = len(de_card_txt.split())
-    check("Bot Onboarding Cards (EN+DE) use hail 0.2.3 built-ins (hook install, show, sync/held/set-aside, --again, --max-backoff, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode card)",
+    check("Bot Onboarding Cards (EN+DE) use hail 0.2.4 built-ins (hook install, show, sync/held/set-aside, --again, --past-stop, --max-backoff, exits 0/1/2/3/4), drop 0.2.0 pull/rebase workarounds, and stay slim (<= 360 words full two-mode card)",
           bool(en_card_txt) and bool(de_card_txt)
           and en_card_words <= 360 and de_card_words <= 360
           and all(
@@ -501,7 +497,7 @@ def run_checks(results=None):
               for card in (en_card_txt, de_card_txt)
           )
           and all(
-              ">= 0.2.3, < 0.3.0" in doc
+              ">= 0.2.4, < 0.3.0" in doc
               and "which -a hail" in doc
               and "where.exe hail" in doc
               and "hail hook install --repo <dir>" in doc
@@ -551,19 +547,35 @@ def run_checks(results=None):
           and "over model or harness names" in en
           and "Modell- oder Harness-Namen" in de)
 
-    check("v2.0.4 hail 0.2.3 teachings: preview guards, held-queue refusal, no-remote limit, every-binary upgrade, HAIL_KEPT=off, SSH_ASKPASS, and catch-up without --seat",
+    check("v2.0.5 hail 0.2.4 teachings: stop preview check, sender-STOP --past-stop, pinned sync, --json writes, show --at, 9-marker seal, and untracked-branch precision",
           all(
               "again (--again): pass" in doc
               and "held (hail held, hail sync): pass" in doc
+              and "stop (--past-stop): pass" in doc
+              and "--past-stop" in doc
+              and "--expect-head" in doc
+              and "--expect-remote" in doc
+              and "--at <rev>" in doc
               and "held: <n> earlier hails wait; see hail held, then hail sync" in doc
               and "HAIL_KEPT=off" in doc
               and "SSH_ASKPASS" in doc
               and "hail catch-up" in doc
               and ("2,000" in doc or "2.000" in doc)
+              and "`replay`/`next`/`show`" in doc
               for doc in (en, de)
           )
+          and all("--past-stop" in card for card in (en_card_txt, de_card_txt))
           and "SSH_ASKPASS" in hc
-          and "HAIL_KEPT=off" in th)
+          and all(m in hc for m in ("DECISION", "INFORMATION", "ANSWER", "WILCO", "DONE", "DECLINED", "QUESTION", "REQUEST", "STOP"))
+          and "HAIL_KEPT=off" in th
+          and "stop (--past-stop): pass" in th
+          and "--expect-head" in th
+          and "`hail replay`, `next`, and `show`" in cc
+          and all("hail/1" not in p.read_text(encoding="utf-8") for p in sorted(HAIL.rglob("*.md"))))
+
+    check("install-hail Step 6 live trial uses --offline on hail next after --no-push sends (EN + DE)",
+          "hail next --seat <target-bot> --offline --repo <probe>/trial/record" in en
+          and "hail next --seat <ziel-bot> --offline --repo <probe>/trial/record" in de)
 
     return results
 
