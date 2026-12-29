@@ -39,7 +39,7 @@ DESCRIPTION = (
     "executable contracts, and human runsheets."
 )
 HAIL_DESCRIPTION = (
-    "Lifecycle skills to install hail/2, create or migrate records, join channels, tune agent teams, "
+    "Lifecycle skills to install hail/2, create records, join channels, tune agent teams, "
     "and harden cryptographic signing."
 )
 LICENSE = "Apache-2.0 OR MIT"
@@ -86,30 +86,30 @@ HAIL_FRONT_MATTER = {
     "install-hail": (
         "Install, set up, or update hail/2 so your agents connect across apps and machines without copy-paste. "
         "Use to start or upgrade hail/2 cleanly.",
-        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.3 or later. Works on macOS, Linux, "
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.4 or later. Works on macOS, Linux, "
         "and Windows.",
     ),
     "create-channel": (
-        "Create a new hail/2 record from an approved starter plan or migrate an existing hail/1 channel to hail/2. "
-        "Use to create or upgrade a channel.",
-        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.3 or later. An empty private git "
+        "Create a new hail/2 record from an approved starter plan with initial seats, peer grants, and Bot "
+        "Onboarding Cards. Use to open a channel.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.4 or later. An empty private git "
         "repository on a forge the person controls.",
     ),
     "join-channel": (
-        "Join an existing hail/2 record from a host invitation or hail/1 cutover hail after verifying record-id and "
-        "pusher trust. Use when joining a record.",
-        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.3 or later.",
+        "Join an existing hail/2 record from a host invitation after verifying the pinned record-id, seat entry, "
+        "and pre-push hook. Use when joining a record.",
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.4 or later.",
     ),
     "tune-hail": (
         "Diagnose a live hail/2 record via hail replay --json and apply 1-2 evidence-backed team, attention, or spend "
         "upgrades. Use after bots are already talking.",
-        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.3 or later. An active hail/2 "
+        "git, a POSIX shell (on Windows: Git Bash or PowerShell), and hail 0.2.4 or later. An active hail/2 "
         "record with real hails.",
     ),
     "harden-channel": (
         "Add root keys and upgrade a hail/2 record from optional signing to gradual or enforced cryptographic signing. "
         "Use only when hardening signing.",
-        "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.3 or later.",
+        "git, OpenSSH (ssh-keygen) or FIDO2 security key, and hail 0.2.4 or later.",
     ),
 }
 UNPROVEN_REPORT_KEYS = ("snapshot", "scope", "proven", "cheats", "unproven", "ranking", "limits")

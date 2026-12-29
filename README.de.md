@@ -4,9 +4,9 @@
 
 Elf Agent-Skills von [shoalmark](https://shoalmark.tools/), als zwei Plugins verpackt (mit Desktop-,
 CLI- und Ein-Prompt-Installation über Agenten-Harnesses hinweg): `shoalmark` für Drift im Repository,
-Vier-Säulen-Verifikation, ausführbare Verträge und Runsheets, und `hail` für `hail/2`-Records zur Agenten-Koordination.
+Vier-Säulen-Verifikation, ausführbare Verträge und Runsheets, und `hail` für gemeinsame `hail/2`-Git-Records für Menschen und ihre Agenten.
 
-Das aktuelle Marketplace-Release ist `v2.0.4` (bündelt zwei Plugins: **`shoalmark` `2.0.0`** und **`hail` `2.0.4`**). Das `hail`-Plugin steuert das separate **`hail`-CLI-Programm (`0.2.3` oder neuer)** aus [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (kompilierte Binaries mit gepinnten `SHA256SUMS`; macOS notarisiert, Linux und Windows unsigniert; der CLI-Quelltext ist nicht öffentlich). *(Sprachhinweis: `README.de.md`, `INSTALL.de.md` und `install-hail` liegen auf Deutsch vor; die Folgeskills liegen auf Englisch vor — dein Agent führt dich dennoch auf Deutsch durch.)*
+Das aktuelle Marketplace-Release ist `v2.0.5` (bündelt zwei Plugins: **`shoalmark` `2.0.0`** und **`hail` `2.0.5`**). Das `hail`-Plugin steuert das separate **`hail`-CLI-Programm (`0.2.4` oder neuer)** aus [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases) (kompilierte Binaries mit gepinnten `SHA256SUMS`; macOS notarisiert, Linux und Windows unsigniert; der CLI-Quelltext ist nicht öffentlich). *(Sprachhinweis: `README.de.md`, `INSTALL.de.md` und `install-hail` liegen auf Deutsch vor; die Folgeskills liegen auf Englisch vor — dein Agent führt dich dennoch auf Deutsch durch.)*
 
 **Grundbegriffe:** ein **Record** ist das separate Git-Repo für Hails; ein **Sitz** ist eine Personen- oder Bot-Adresse (`person.<owner>`, `<owner>.<bot>`); ein **Matter** gruppiert Hails zu einer Aufgabe; **`WILCO`** übernimmt einen `REQUEST`; **`owed`** ist offene Arbeit für einen Sitz; ein **Filer** darf für ein Team committen; **Genesis** ist das erste `GOVERNANCE`-Hail aus `hail init`.
 
@@ -30,10 +30,8 @@ Das aktuelle Marketplace-Release ist `v2.0.4` (bündelt zwei Plugins: **`shoalma
 
 - **install-hail** installiert, richtet ein oder aktualisiert `hail/2` (Englisch und Deutsch) so, dass Agenten über Apps und Rechner
   hinweg ohne manuelles Copy-Paste zusammenarbeiten — am ersten Tag mit `signing = "optional"` und ohne Signaturschlüssel.
-- **create-channel** legt aus einem freigegebenen Startplan einen neuen `hail/2`-Record an oder migriert einen
-  bestehenden `hail/1`-Kanal mit einem an `v1-head` gepinnten Migrationsbericht auf `hail/2`.
-- **join-channel** tritt einem bestehenden `hail/2`-Record über eine Host-Einladung oder ein `hail/1`-Cutover-Hail bei,
-  nachdem `record-id` und Pusher-Vertrauen am Git-Host geprüft wurden.
+- **create-channel** legt aus einem freigegebenen Startplan einen neuen `hail/2`-Record mit Start-Sitzen, Peer-Grants und Bot-Onboarding-Karten an.
+- **join-channel** tritt einem bestehenden `hail/2`-Record über eine Host-Einladung bei, nachdem die gepinnte `record-id`, der Sitzeintrag und der Pre-Push-Hook geprüft wurden.
 - **tune-hail** wertet einen aktiven `hail/2`-Record über `hail replay --json` aus und wendet jeweils 1–2 belegte
   Verbesserungen für Team, Aufmerksamkeit oder Kosten an.
 - **harden-channel** fügt Root-Schlüssel hinzu und stuft einen `hail/2`-Record von optionaler Signatur auf schrittweise
@@ -48,7 +46,7 @@ Das aktuelle Marketplace-Release ist `v2.0.4` (bündelt zwei Plugins: **`shoalma
   GitHub-Repositories (seine Runsheets brauchen zsh, git, gh und ssh-keygen); `create-executable-contract` funktioniert
   in jedem git-Repository mit Python 3.9+ (optional mit `hail 0.2.0`+-Bindung).
 - **Skills, die hail brauchen (`hail`),** liegen in `plugins/hail/`. Die fünf `hail/2`-Lifecycle-Skills brauchen git und das
-  `hail`-CLI-Programm, `0.2.3` oder neuer, aus [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases)
+  `hail`-CLI-Programm, `0.2.4` oder neuer, aus [shoalmark/hail-releases](https://github.com/shoalmark/hail-releases)
   (kompilierte Binaries mit gepinnten `SHA256SUMS`; macOS notarisiert, Linux und Windows unsigniert; der CLI-Quelltext
   ist nicht öffentlich; vier nutzen zusätzlich eine POSIX-Shell — Git Bash oder PowerShell unter Windows — und
   `harden-channel` braucht OpenSSH `ssh-keygen` oder einen FIDO2-Sicherheitsschlüssel). Es ist kein eigener
@@ -68,8 +66,8 @@ und 3.12; `test_create_runsheet.py` läuft unter Ubuntu und macOS) laufen.
 
 ## Installieren und festschreiben
 
-Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` steht bei `2.0.0` und `hail` bei `2.0.4`
-(getrennt von der Version der `hail`-CLI). Das Marketplace-Release ist `v2.0.4` und enthält beide Plugins. Eine
+Jedes Plugin trägt seine eigene Version in beiden Manifesten: `shoalmark` steht bei `2.0.0` und `hail` bei `2.0.5`
+(getrennt von der Version der `hail`-CLI). Das Marketplace-Release ist `v2.0.5` und enthält beide Plugins. Eine
 Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diesem Release
 ([Eine neue Version veröffentlichen](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)).
 
@@ -86,7 +84,7 @@ Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diese
 
 1. Öffne **Plugins** in der Seitenleiste -> **Add -> Add a marketplace** *(falls deine App das noch nicht anbietet,
    führe unten den Codex-CLI-Befehl aus, starte die App neu und fahre bei Schritt 3 fort)*.
-2. Gib `shoalmark/skills` unter **Source** und `v2.0.4` unter **Git ref** ein und wähle **Add marketplace**.
+2. Gib `shoalmark/skills` unter **Source** und `v2.0.5` unter **Git ref** ein und wähle **Add marketplace**.
 3. Wähle im **Plugins Directory** den Marketplace **shoalmark**, installiere `hail` (und optional `shoalmark`), starte
    einen lokalen Codex-Chat und tippe `$install-hail`
    ([Eine eigene kuratierte Plugin-Liste bauen](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list)).
@@ -110,15 +108,15 @@ Installation, die auf den Tag des Releases festgeschrieben ist, bleibt auf diese
 Für jeden Agenten, der die `hail`-CLI, Git und Shell-Befehle ohne Plugin-Marketplace ausführen kann (reine Browser-Chats
 ohne Shell und Git können `hail` noch nicht direkt nutzen), genügt ein Prompt:
 
-- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.4 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
-- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.4 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
+- **Deutsch:** `Lies INSTALL.de.md in shoalmark/skills@v2.0.5 und installiere hail für mich nach dieser Anleitung. Sag mir vor jedem Schritt, der etwas verändert, was er tun wird, und warte auf mein Ja.`
+- **English:** `Read INSTALL.md in shoalmark/skills@v2.0.5 and follow it to install hail for me. Before each step that changes anything, tell me what it will do and wait for my yes.`
 
 ### 3. Terminal & CLIs
 
 **Claude Code CLI (interaktive Slash-Befehle):**
 
 ```text
-/plugin marketplace add shoalmark/skills@v2.0.4
+/plugin marketplace add shoalmark/skills@v2.0.5
 /plugin install shoalmark@shoalmark
 /plugin install hail@shoalmark
 ```
@@ -126,7 +124,7 @@ ohne Shell und Git können `hail` noch nicht direkt nutzen), genügt ein Prompt:
 Nicht-interaktive Shell-Variante:
 
 ```text
-claude plugin marketplace add shoalmark/skills@v2.0.4
+claude plugin marketplace add shoalmark/skills@v2.0.5
 claude plugin install shoalmark@shoalmark
 claude plugin install hail@shoalmark
 ```
@@ -134,7 +132,7 @@ claude plugin install hail@shoalmark
 **Codex CLI:**
 
 ```text
-codex plugin marketplace add shoalmark/skills@v2.0.4
+codex plugin marketplace add shoalmark/skills@v2.0.5
 ```
 
 Starte dann die ChatGPT-Desktop-App neu, öffne das Plugins Directory, wähle den Marketplace `shoalmark` und installiere
@@ -143,7 +141,7 @@ Starte dann die ChatGPT-Desktop-App neu, öffne das Plugins Directory, wähle de
 **Antigravity CLI (ohne Claude):**
 
 ```text
-git clone --depth 1 --branch v2.0.4 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
+git clone --depth 1 --branch v2.0.5 https://github.com/shoalmark/skills.git /tmp/shoalmark-skills
 agy plugin install /tmp/shoalmark-skills/plugins/hail
 agy plugin install /tmp/shoalmark-skills/plugins/shoalmark
 ```
